@@ -1,0 +1,32 @@
+# Weekly dependency updates. Minor and patch versions come grouped in one pull request per
+# ecosystem, so there is little to review; major versions come one by one, since they may need
+# code changes. Security fixes are opened as soon as an advisory is published.
+version: 2
+updates:
+  - package-ecosystem: "cargo"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      rust-minor-and-patch:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "npm"
+    directories:
+      - "/desktop"
+      - "/web"
+      - "/e2e"
+      - "/supabase/tests"
+    schedule:
+      interval: "weekly"
+    groups:
+      npm-minor-and-patch:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      actions:
+        patterns: ["*"]
