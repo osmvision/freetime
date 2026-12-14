@@ -162,7 +162,7 @@ fn session(token: &dyn Fn() -> Option<String>, on_event: &dyn Fn(Event), stop: &
     let (mut ws, _) = tungstenite::connect(websocket_url()).map_err(|e| anyhow!("realtime: {e}"))?;
     set_read_timeout(&mut ws, READ_TIMEOUT);
     let mut r#ref = 1u64;
-    ws.send(Frame::Text(join_frame(&current, r#ref)))?;
+    ws.send(Frame::Text(join_frame(&current, r#ref).into()))?;
     let mut last_beat = Instant::now();
     let mut last_token_check = Instant::now();
     loop {
@@ -172,7 +172,7 @@ fn session(token: &dyn Fn() -> Option<String>, on_event: &dyn Fn(Event), stop: &
         }
         if last_beat.elapsed() >= HEARTBEAT {
             r#ref += 1;
-            ws.send(Frame::Text(heartbeat_frame(r#ref)))?;
+            ws.send(Frame::Text(heartbeat_frame(r#ref).into()))?;
             last_beat = Instant::now();
         }
         // A refreshed sign-in token is handed over so the subscription keeps its rights.
@@ -182,7 +182,7 @@ fn session(token: &dyn Fn() -> Option<String>, on_event: &dyn Fn(Event), stop: &
                 Some(t) if t != current => {
                     current = t;
                     r#ref += 1;
-                    ws.send(Frame::Text(token_frame(&current, r#ref)))?;
+                    ws.send(Frame::Text(token_frame(&current, r#ref).into()))?;
                 }
                 Some(_) => {}
                 None => {
