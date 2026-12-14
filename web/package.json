@@ -9,9 +9,9 @@
     "test": "cargo test -p freetime-web --locked"
   },
   "dependencies": {
-    "@supabase/supabase-js": "2.99.2"
+    "@supabase/supabase-js": "2.120.0"
   },
   "devDependencies": {
-    "esbuild": "0.25.12"
+    "esbuild": "0.28.2"
   }
 }
