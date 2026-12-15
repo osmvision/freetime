@@ -594,7 +594,7 @@ mod tests {
             budget: Cost::Free,
             categories: Category::ALL.to_vec(),
         };
-        let mut ranked = crate::scoring::rank(&items, &req, None, &Default::default(), &HashSet::new(), &mut rand::thread_rng());
+        let mut ranked = crate::scoring::rank(&items, &req, None, &Default::default(), &HashSet::new(), &mut rand::rng());
         party.adjust(&mut ranked);
         assert_ne!(ranked[0].s.id, "steam:99", "a game only you own shouldn't lead");
         let top = ranked.iter().find(|r| r.s.id == "steam:730").unwrap();

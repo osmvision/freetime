@@ -91,5 +91,5 @@ pub fn finish_puzzle(kind: String, secs: u32, score: Option<u32>) -> Res<Puzzles
 #[tauri::command(async)]
 pub fn bonus_quiz() -> Res<Vec<quiz::Trivia>> {
     let net = freetime_core::net::HttpNet::shared().map_err(|e| e.to_string())?;
-    quiz::fetch_trivia(net.as_ref(), &mut rand::thread_rng()).map_err(|e| e.to_string())
+    quiz::fetch_trivia(net.as_ref(), &mut rand::rng()).map_err(|e| e.to_string())
 }

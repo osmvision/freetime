@@ -3,7 +3,7 @@
 
 use crate::model::*;
 use anyhow::{bail, Result};
-use rand::Rng;
+use rand::RngExt;
 use serde::{Deserialize, Serialize};
 
 pub const MAX_IDEAS: usize = 100;
@@ -91,7 +91,7 @@ impl MyIdeaInput {
 }
 
 fn new_id() -> String {
-    format!("{:010x}", rand::thread_rng().gen::<u64>() & 0xff_ffff_ffff)
+    format!("{:010x}", rand::rng().random::<u64>() & 0xff_ffff_ffff)
 }
 
 impl MyIdea {

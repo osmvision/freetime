@@ -8,7 +8,11 @@
 
 use crate::{net::url_encode, party::b64_encode};
 use anyhow::{anyhow, bail, Context, Result};
-use rand::{distributions::Alphanumeric, rngs::OsRng, Rng};
+use rand::{
+    distr::{Alphanumeric, SampleString},
+    rand_core::UnwrapErr,
+    rngs::SysRng,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -61,7 +65,8 @@ pub struct Pkce {
 
 /// A random verifier (64 characters from the OS random generator) and its S256 challenge.
 pub fn pkce() -> Pkce {
-    let verifier: String = OsRng.sample_iter(&Alphanumeric).take(64).map(char::from).collect();
+    // Straight from the OS entropy source, like before (UnwrapErr panics if the OS refuses).
+    let verifier = Alphanumeric.sample_string(&mut UnwrapErr(SysRng), 64);
     let challenge = challenge_for(&verifier);
     Pkce { verifier, challenge }
 }
