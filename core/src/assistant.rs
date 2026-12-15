@@ -14,7 +14,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
     io::{BufRead, BufReader, Read},
-    sync::Arc,
     time::Duration,
 };
 
@@ -276,14 +275,14 @@ pub struct Mistral {
 
 impl Mistral {
     pub fn new() -> Result<Mistral> {
-        let tls = native_tls::TlsConnector::new()?;
-        let agent = ureq::AgentBuilder::new()
-            .tls_connector(Arc::new(tls))
-            .timeout_connect(Duration::from_secs(10))
+        let agent = crate::net::agent_config()
+            .timeout_connect(Some(Duration::from_secs(10)))
             // A streamed answer sends a piece every few hundred ms; a minute of silence is a dead link.
-            .timeout_read(Duration::from_secs(60))
-            .user_agent(concat!("freetime/", env!("CARGO_PKG_VERSION")))
-            .build();
+            .timeout_per_read(Some(Duration::from_secs(60)))
+            // Error statuses come back as responses: their body says what was refused.
+            .http_status_as_error(false)
+            .build()
+            .into();
         Ok(Mistral { agent, hosted: false })
     }
 
@@ -292,15 +291,18 @@ impl Mistral {
         Ok(Mistral { hosted: true, ..Mistral::new()? })
     }
 
-    fn error(&self, e: ureq::Error) -> anyhow::Error {
-        // Rebuilt by hand, like in `net`: never echo request details.
-        match e {
-            ureq::Error::Status(code, resp) => {
-                let body = resp.into_string().unwrap_or_default();
-                if self.hosted { hosted_error(code, &body) } else { status_error(code, &body) }
+    /// The response if it is a success, else the error to show. Rebuilt by hand, like in `net`:
+    /// never echo request details.
+    fn check(&self, resp: Result<ureq::http::Response<ureq::Body>, ureq::Error>) -> Result<ureq::http::Response<ureq::Body>> {
+        match resp {
+            Ok(mut r) if r.status().as_u16() >= 400 => {
+                let code = r.status().as_u16();
+                let body = r.body_mut().read_to_string().unwrap_or_default();
+                Err(if self.hosted { hosted_error(code, &body) } else { status_error(code, &body) })
             }
-            ureq::Error::Transport(t) if self.hosted => anyhow!("Can't reach freetime's server ({}). Check your connection.", t.kind()),
-            ureq::Error::Transport(t) => anyhow!("Can't reach Mistral ({}). Check your connection.", t.kind()),
+            Ok(r) => Ok(r),
+            Err(e) if self.hosted => Err(anyhow!("Can't reach freetime's server ({}). Check your connection.", crate::net::error_kind(&e))),
+            Err(e) => Err(anyhow!("Can't reach Mistral ({}). Check your connection.", crate::net::error_kind(&e))),
         }
     }
 }
@@ -310,16 +312,15 @@ impl Transport for Mistral {
         let resp = self
             .agent
             .post(url)
-            .set("Authorization", &format!("Bearer {key}"))
-            .set("Accept", "text/event-stream")
-            .send_json(body.clone())
-            .map_err(|e| self.error(e))?;
-        Ok(Box::new(resp.into_reader()))
+            .header("Authorization", &format!("Bearer {key}"))
+            .header("Accept", "text/event-stream")
+            .send_json(body);
+        Ok(Box::new(self.check(resp)?.into_body().into_reader()))
     }
 
     fn get_text(&self, url: &str, key: &str) -> Result<String> {
-        let resp = self.agent.get(url).set("Authorization", &format!("Bearer {key}")).call().map_err(|e| self.error(e))?;
-        resp.into_string().map_err(|e| anyhow!("unreadable response: {e}"))
+        let resp = self.agent.get(url).header("Authorization", &format!("Bearer {key}")).call();
+        self.check(resp)?.into_body().read_to_string().map_err(|e| anyhow!("unreadable response: {}", crate::net::error_kind(&e)))
     }
 }
 

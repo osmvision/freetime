@@ -17,7 +17,6 @@ anyhow = "1"
 chrono = "0.4"
 clap = { version = "4.5", features = ["derive"], optional = true }
 dirs = "7"
-native-tls = "0.2"
 quick-xml = "0.42"
 rand = "0.8"
 serde = { version = "1", features = ["derive"] }
@@ -27,8 +26,9 @@ sha2 = "0.10"
 # The live connection to Supabase Realtime (instant messages and invites), over the OS TLS stack.
 tungstenite = { version = "0.30", default-features = false, features = ["handshake", "native-tls"] }
 toml = "1.2"
-# native-tls uses the OS TLS stack (SChannel on Windows): no C compiler needed.
-ureq = { version = "3.6", default-features = false, features = ["json", "native-tls"] }
+# native-tls uses the OS TLS stack (SChannel on Windows): no C compiler needed. The -no-default
+# flavor leaves out Mozilla's bundled roots: net::agent_config() trusts the OS root certificates.
+ureq = { version = "3.6", default-features = false, features = ["json", "native-tls-no-default"] }
 
 [target.'cfg(windows)'.dependencies]
 # Country and currency from the regional settings (GetUserDefaultGeoName, GetLocaleInfoEx).

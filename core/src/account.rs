@@ -15,7 +15,6 @@ use sha2::{Digest, Sha256};
 use std::{
     io::{ErrorKind, Read, Write},
     net::TcpListener,
-    sync::Arc,
     thread,
     time::{Duration, Instant},
 };
@@ -232,51 +231,51 @@ impl Client {
     }
 
     pub fn new() -> Result<Client> {
-        let tls = native_tls::TlsConnector::new()?;
-        let agent = ureq::AgentBuilder::new()
-            .tls_connector(Arc::new(tls))
-            .timeout(TIMEOUT)
-            .user_agent(concat!("freetime/", env!("CARGO_PKG_VERSION")))
-            .build();
+        // Error statuses come back as responses: their body says what was refused.
+        let agent = crate::net::agent_config().timeout_global(Some(TIMEOUT)).http_status_as_error(false).build().into();
         Ok(Client { agent })
     }
 
     /// One request to the project. Tokens only ever travel in headers, and error messages are
     /// rebuilt from the response body so they never echo a token or a full URL.
     fn call(&self, method: &str, path: &str, bearer: Option<&str>, body: Option<&Value>, prefer: Option<&str>) -> Result<Value> {
-        let mut req = self
-            .agent
-            .request(method, &format!("{PROJECT_URL}{path}"))
-            .set("apikey", PUBLISHABLE_KEY)
-            .set("Accept", "application/json");
+        fn with_headers<B>(mut req: ureq::RequestBuilder<B>, headers: &[(&str, String)]) -> ureq::RequestBuilder<B> {
+            for (k, v) in headers {
+                req = req.header(*k, v);
+            }
+            req
+        }
+        let url = format!("{PROJECT_URL}{path}");
+        let mut headers = vec![("apikey", PUBLISHABLE_KEY.to_string()), ("Accept", "application/json".to_string())];
         if let Some(token) = bearer {
-            req = req.set("Authorization", &format!("Bearer {token}"));
+            headers.push(("Authorization", format!("Bearer {token}")));
         }
         if let Some(p) = prefer {
-            req = req.set("Prefer", p);
+            headers.push(("Prefer", p.to_string()));
         }
-        let resp = match body {
-            Some(b) => req.send_json(b.clone()),
-            None => req.call(),
+        let resp = match (method, body) {
+            ("GET", _) => with_headers(self.agent.get(&url), &headers).call(),
+            ("POST", Some(b)) => with_headers(self.agent.post(&url), &headers).send_json(b),
+            ("POST", None) => with_headers(self.agent.post(&url), &headers).send_empty(),
+            ("PATCH", Some(b)) => with_headers(self.agent.patch(&url), &headers).send_json(b),
+            ("PATCH", None) => with_headers(self.agent.patch(&url), &headers).send_empty(),
+            _ => bail!("unsupported method {method}"),
         };
-        match resp {
-            Ok(r) => {
-                let text = r.into_string().map_err(|e| anyhow!("unreadable response: {e}"))?;
-                if text.trim().is_empty() {
-                    Ok(Value::Null)
-                } else {
-                    serde_json::from_str(&text).map_err(|e| anyhow!("unexpected response: {e}"))
-                }
-            }
-            Err(ureq::Error::Status(code, r)) => {
-                let detail: Value = r.into_json().unwrap_or(Value::Null);
-                let msg = ["msg", "message", "error_description", "error"]
-                    .iter()
-                    .find_map(|k| detail.get(*k).and_then(Value::as_str))
-                    .unwrap_or("request refused");
-                Err(anyhow!("{msg} (HTTP {code})"))
-            }
-            Err(ureq::Error::Transport(t)) => Err(anyhow!("network error: {}", t.kind())),
+        let mut resp = resp.map_err(|e| anyhow!("network error: {}", crate::net::error_kind(&e)))?;
+        let code = resp.status().as_u16();
+        let text = resp.body_mut().read_to_string().map_err(|e| anyhow!("unreadable response: {}", crate::net::error_kind(&e)))?;
+        if code >= 400 {
+            let detail: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+            let msg = ["msg", "message", "error_description", "error"]
+                .iter()
+                .find_map(|k| detail.get(*k).and_then(Value::as_str))
+                .unwrap_or("request refused");
+            return Err(anyhow!("{msg} (HTTP {code})"));
+        }
+        if text.trim().is_empty() {
+            Ok(Value::Null)
+        } else {
+            serde_json::from_str(&text).map_err(|e| anyhow!("unexpected response: {e}"))
         }
     }
 

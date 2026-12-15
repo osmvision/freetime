@@ -18,6 +18,32 @@ pub fn get_json<T: DeserializeOwned>(net: &dyn Net, url: &str, query: &[(&str, &
     serde_json::from_str(&text).map_err(|e| anyhow!("unexpected response: {e}"))
 }
 
+/// The settings every ureq agent in freetime starts from: the OS TLS stack (SChannel on Windows)
+/// with the OS root certificates, as with ureq 2, and freetime's user agent.
+pub(crate) fn agent_config() -> ureq::config::ConfigBuilder<ureq::typestate::AgentScope> {
+    use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
+    let tls = TlsConfig::builder().provider(TlsProvider::NativeTls).root_certs(RootCerts::PlatformVerifier).build();
+    ureq::Agent::config_builder().tls_config(tls).user_agent(concat!("freetime/", env!("CARGO_PKG_VERSION")))
+}
+
+/// What went wrong, in a few words. Never the error's own message: some of them carry the full
+/// URL, which would print API keys passed as query parameters.
+pub(crate) fn error_kind(e: &ureq::Error) -> &'static str {
+    use ureq::Error as E;
+    match e {
+        E::StatusCode(_) => "bad status",
+        E::Timeout(_) | E::BodyStalled => "timed out",
+        E::HostNotFound => "host not found",
+        E::ConnectionFailed | E::ConnectProxyFailed(_) => "connection failed",
+        E::Io(_) => "connection problem",
+        E::Tls(_) | E::NativeTls(_) | E::Der(_) | E::TlsRequired => "secure connection failed",
+        E::TooManyRedirects | E::RedirectFailed => "too many redirects",
+        E::BodyExceedsLimit(_) | E::LargeResponseHeader(..) => "response too large",
+        E::Json(_) | E::Protocol(_) => "unreadable response",
+        _ => "request failed",
+    }
+}
+
 /// The real network: ureq with the OS TLS stack.
 pub struct HttpNet {
     agent: ureq::Agent,
@@ -25,12 +51,7 @@ pub struct HttpNet {
 
 impl HttpNet {
     pub fn new() -> Result<HttpNet> {
-        let tls = native_tls::TlsConnector::new()?;
-        let agent = ureq::AgentBuilder::new()
-            .tls_connector(Arc::new(tls))
-            .timeout(TIMEOUT)
-            .user_agent(concat!("freetime/", env!("CARGO_PKG_VERSION")))
-            .build();
+        let agent = agent_config().timeout_global(Some(TIMEOUT)).build().into();
         Ok(HttpNet { agent })
     }
 
@@ -49,9 +70,9 @@ impl Net for HttpNet {
         // Errors are rebuilt by hand: ureq's own messages contain the full URL,
         // which would print API keys passed as query parameters.
         match req.call() {
-            Ok(resp) => resp.into_string().map_err(|e| anyhow!("unreadable response: {e}")),
-            Err(ureq::Error::Status(code, _)) => Err(anyhow!("HTTP {code}")),
-            Err(ureq::Error::Transport(t)) => Err(anyhow!("network error: {}", t.kind())),
+            Ok(resp) => resp.into_body().read_to_string().map_err(|e| anyhow!("unreadable response: {}", error_kind(&e))),
+            Err(ureq::Error::StatusCode(code)) => Err(anyhow!("HTTP {code}")),
+            Err(e) => Err(anyhow!("network error: {}", error_kind(&e))),
         }
     }
 }

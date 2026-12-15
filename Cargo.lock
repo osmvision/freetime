@@ -1358,7 +1358,6 @@ dependencies = [
  "clap",
  "dirs",
  "keyring",
- "native-tls",
  "quick-xml",
  "rand 0.8.8",
  "serde",
@@ -5075,7 +5074,6 @@ dependencies = [
  "serde_json",
  "ureq-proto",
  "utf8-zero",
- "webpki-root-certs",
 ]
 
 [[package]]
