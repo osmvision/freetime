@@ -70,7 +70,7 @@ pub fn rank_together(
     if let Some(p) = party {
         p.prepare(&mut items);
     }
-    let mut ranked = scoring::rank(&items, req, online.weather.as_ref(), prefs, exclude, &mut rand::thread_rng());
+    let mut ranked = scoring::rank(&items, req, online.weather.as_ref(), prefs, exclude, &mut rand::rng());
     if let Some(p) = party {
         p.adjust(&mut ranked);
     }

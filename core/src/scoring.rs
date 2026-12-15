@@ -1,7 +1,7 @@
 //! Turns "what I can do" + "how I feel" into a ranked list.
 
 use crate::{history::Prefs, model::*, weather::Weather};
-use rand::Rng;
+use rand::{Rng, RngExt};
 use std::collections::HashSet;
 
 #[derive(Debug, Clone)]
@@ -25,7 +25,7 @@ pub fn rank<R: Rng>(
         .filter(|s| !exclude.contains(&s.id) && seen.insert(s.id.clone()))
         .filter_map(|s| {
             // A little randomness so you don't get the exact same list every time.
-            let jitter = rng.gen_range(0.88..1.12);
+            let jitter = rng.random_range(0.88..1.12);
             score(s, req, weather, prefs, jitter).map(|(score, reasons)| Ranked { s: s.clone(), score, reasons })
         })
         .collect();
@@ -43,7 +43,7 @@ pub fn weighted_pick(ranked: &[Ranked], top: usize) -> Option<usize> {
     if total <= 0.0 {
         return Some(0);
     }
-    let mut x = rand::thread_rng().gen_range(0.0..total);
+    let mut x = rand::rng().random_range(0.0..total);
     for (i, r) in ranked[..n].iter().enumerate() {
         x -= r.score.max(0.0);
         if x <= 0.0 {

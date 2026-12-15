@@ -637,7 +637,7 @@ pub fn invoke(call: Call, token: Option<&str>) -> Result<Value> {
                 "streak": puzzles::streak(&state.quiz, day)
             })
         }
-        "bonus_quiz" => json!(quiz::fetch_trivia( HttpNet::shared()?.as_ref(), &mut rand::thread_rng() )?),
+        "bonus_quiz" => json!(quiz::fetch_trivia( HttpNet::shared()?.as_ref(), &mut rand::rng() )?),
         "get_settings" => settings(&state, &keys),
         "save_settings" => {
             let input = &args["input"];

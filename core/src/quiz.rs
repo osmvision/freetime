@@ -265,7 +265,7 @@ mod tests {
         use crate::net::fake::FakeNet;
         let body = r#"{"response_code":0,"results":[{"type":"multiple","difficulty":"easy","category":"Science%3A%20Computers","question":"What%20does%20%22CPU%22%20stand%20for%3F","correct_answer":"Central%20Processing%20Unit","incorrect_answers":["Central%20Process%20Unit","Computer%20Personal%20Unit","Central%20Processor%20Unit"]}]}"#;
         let net = FakeNet::new().on(TRIVIA_URL, body);
-        let mut rng = rand::rngs::mock::StepRng::new(3, 7);
+        let mut rng = <rand::rngs::StdRng as rand::SeedableRng>::seed_from_u64(3);
         let qs = fetch_trivia(&net, &mut rng).unwrap();
         assert_eq!(qs.len(), 1);
         assert_eq!(qs[0].question, "What does \"CPU\" stand for?");

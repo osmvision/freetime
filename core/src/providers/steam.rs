@@ -129,7 +129,7 @@ pub fn together_pick(appid: u32, name: &str, detail: String) -> Suggestion {
 /// Installed games: no download, ready the moment you sit down.
 fn installed_picks(games: &[LibraryGame], skip: &HashSet<u32>, count: usize) -> Vec<Suggestion> {
     let mut pool: Vec<&LibraryGame> = games.iter().filter(|g| g.installed && !skip.contains(&g.appid)).collect();
-    pool.shuffle(&mut rand::thread_rng());
+    pool.shuffle(&mut rand::rng());
     pool.into_iter()
         .take(count)
         .map(|g| {
@@ -193,7 +193,7 @@ pub fn library_picks(lib: &Library, now: i64) -> Vec<Suggestion> {
     }
 
     let mut backlog: Vec<&LibraryGame> = games.iter().filter(|g| g.playtime < 60).collect();
-    backlog.shuffle(&mut rand::thread_rng());
+    backlog.shuffle(&mut rand::rng());
     for g in backlog.iter().take(6) {
         let d = if g.playtime == 0 {
             "Backlog: you own it and never launched it".to_string()
