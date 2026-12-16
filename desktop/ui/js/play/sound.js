@@ -154,6 +154,18 @@ const SOUNDS = {
   },
   count: (a) => tone(a, { freq: 587, type: 'triangle', dur: 0.1, gain: 0.1 }),
   go: (a) => tone(a, { freq: 880, type: 'triangle', dur: 0.24, gain: 0.12 }),
+  // The departure board (js/board.js). `flap` plays up to 18 times a second: a few dry ticks, never quite
+  // the same, far below every other sound. `clack`: the last flaps fall into place.
+  flap: (a) => {
+    for (let k = 0; k < 3; k++) {
+      noise(a, { at: k * 0.017 + Math.random() * 0.012, dur: 0.006 + Math.random() * 0.005, gain: 0.022 + Math.random() * 0.016, freq: 2300 + Math.random() * 1900, type: 'bandpass' });
+    }
+  },
+  clack: (a) => {
+    noise(a, { dur: 0.016, gain: 0.075, freq: 2100, type: 'bandpass' });
+    tone(a, { freq: 250, to: 130, type: 'triangle', dur: 0.04, gain: 0.04 });
+    noise(a, { at: 0.032, dur: 0.012, gain: 0.04, freq: 2900, type: 'bandpass' });
+  },
   draw: (a) => [440, 440].forEach((freq, k) => tone(a, { freq, type: 'triangle', at: k * 0.12, dur: 0.14, gain: 0.09 })),
 };
 

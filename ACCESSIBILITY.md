@@ -19,10 +19,11 @@ We aim for [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA. In practice:
 - **Text size**: Normal, Large, Extra large or Huge, in Settings.
 - **Themes**: Day, Night, or like Windows, and a **High contrast** mode.
 - **Reduced motion**: animations (the game moves, the photo zoom in Guess the activity, the
-  stamps) are turned off when your system asks for reduced motion.
+  stamps, the "Surprise me" board) are turned off when your system asks for reduced motion.
 - **Keyboard**: Alt+1 to Alt+5 switch screens and Alt+Q opens Games. On Discover, S starts the
-  idea, N passes it, O shows other picks, R draws a surprise. Escape closes windows. Game boards
-  are played with Tab and Enter; the puzzles of the day with the arrow keys, Enter and Space.
+  idea, N passes it, O shows other picks, R draws a surprise (Enter, Space or
+  Escape skips its board). Escape closes windows. Game boards are played with Tab and Enter; the
+  puzzles of the day with the arrow keys, Enter and Space.
 - **Screen readers**: game squares, pieces and puzzle cells have names ("e4, white pawn",
   "Row 2, column 3, zone 4, star"), the "your turn" status is announced, and photos that only decorate
   are hidden from them.

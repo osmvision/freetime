@@ -168,6 +168,9 @@ VOID (jet red) and the quiz's STAMPED (carbon purple), 5px border, rotated -11°
 
 Start only punches a small hole in the ticket. The stamp comes after "I'm done", when you press it yourself (`ui/js/stamp.js`). Your mark is carbon purple ink, placed, tilted and inked the way you pressed it; the ticket on Discover and the ticket book show that same mark (`ui/js/imprint.js`).
 
+### Departure board
+"Surprise me" turns the ticket into a split-flap board (`ui/js/board.js`): navy like a ticket head, near-black flaps, capital Barlow Condensed, as tall as the ticket it stands in for, the title near the top. The titles that were on screen clatter past, then the letters lock from left to right onto the pick and its ticket is issued, under 2 seconds after the pick is known. No near misses: it never slows down next to another idea. A click, Enter, Space, Escape or R goes straight to the ticket. Reduced motion: the ticket at once. Screen readers only get the ticket.
+
 ### Games
 - **Game window:** one shared frame (`ui/js/game-window.js`): a navy coupon head (icon, name, then who or which number in figures, 44px head buttons), the status line, the board, the rule, the buttons. "Your turn" is a lavender band on the status line.
 - **Two-player tiles:** each tile shows a small game under way, drawn by the game's own board (not an icon), on a lavender stub with a dashed perforation, then the name and rule. Both actions are outlined: the page's one red is the quiz.

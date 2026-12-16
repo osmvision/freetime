@@ -48,9 +48,9 @@ CSP, French text, keyboard, 44 px targets and reduced motion. Five are added:
 | 0 | Repairs: "Skip" keeps the stamp, "Surprise me" respects your choices | none | S | 0.7 |
 | 1 | Stamp it yourself | none | M | 0.7 |
 | 2 | Departure board for "Surprise me" | none | S | 0.7 |
-| 3 | Ticket Tower: solo, and two players on one keyboard | none | M | 0.8 |
-| 4 | Tower duels with a friend | 1 migration, 1 function | M–L | 0.8 |
-| 5 | Paper town | none | L, prototype first | 0.9 |
+| 3 | Ticket Tower: solo, and two players on one keyboard | none | M | 0.7 |
+| 4 | Tower duels with a friend | 1 migration, 1 function | M–L | 0.7 |
+| 5 | Paper town | none | L, prototype first | to decide |
 
 Each phase ships on its own. Version 0.7 improves what everyone does on every visit, so it comes first.
 
@@ -298,7 +298,11 @@ on the resource's own page first, prefer MIT, ISC or CC0, and credit it. Do not 
 
 1. Phase 0: "Skip" keeps the stamp, **done** (#64). "Surprise me" and the web cache ship with phases 2 and 1.
 2. Phase 1: **in progress** (`stamp-it`).
-3. Phase 2: **in progress** (`departure-board`), then release 0.7.
-4. Phase 3: **in progress** (`ticket-tower`): solo, slower speed and two players are ready to review.
-5. Phase 4: to do, then release 0.8.
-6. Phase 5: prototype, then decide.
+3. Phase 2: **done** (`departure-board`), with the desktop half of phase 0: "Surprise me" follows your time, company,
+   budget and mood.
+4. Phase 3: **done** (`ticket-tower`): solo, slower speed and two players on one keyboard.
+5. Phase 4: **in progress** (`tower-duels`).
+6. Phase 5: **in progress** (`paper-town`): prototype, then decide.
+
+Decided in December 2026: one release, 0.7, once all of this is done and tried by hand. The sounds still need to be
+heard on real speakers.

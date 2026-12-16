@@ -150,8 +150,6 @@ export const exact = {
   'Your answer tunes the next picks.': 'Ta réponse affine les prochaines idées.',
   Group: 'Groupe',
   'Open settings': 'Ouvrir les réglages',
-  'Nothing left to draw': 'Plus rien à tirer',
-  'Every idea has been voided this session.': 'Toutes les idées ont été écartées pendant cette session.',
   Surprise: 'Surprise',
   'Or maybe': 'Ou peut-être',
   tonight: 'ce soir',
