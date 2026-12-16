@@ -6,10 +6,11 @@ import { h, icon } from './dom.js';
 
 /**
  * Opens a game window. `head`: what follows the name (a node or text, e.g. "vs Sam" or "#6");
- * `actions`: extra buttons before the close button; `onClose` runs once it's closed.
+ * `actions`: extra buttons before the close button; `onClose` runs once it's closed; while `busy()` is true, a
+ * click outside does nothing (a tap that just misses a fast game must not end it).
  * Returns { card, status, area, tools, close, isOpen }.
  */
-export function gameWindow({ name, label = name, iconName, head = null, rule = null, className = '', actions = [], onClose = null }) {
+export function gameWindow({ name, label = name, iconName, head = null, rule = null, className = '', actions = [], onClose = null, busy = null }) {
   const previousFocus = document.activeElement;
   const status = h('div', { class: 'game-status', 'aria-live': 'polite' });
   const area = h('div', { class: 'game-area' });
@@ -36,7 +37,7 @@ export function gameWindow({ name, label = name, iconName, head = null, rule = n
     ),
     h('div', { class: 'quiz-body game-body' }, status, area, rule ? h('p', { class: 'game-rule' }, rule) : null, tools),
   );
-  const backdrop = h('div', { class: 'quiz-backdrop', onclick: (e) => e.target === backdrop && close() }, card);
+  const backdrop = h('div', { class: 'quiz-backdrop', onclick: (e) => e.target === backdrop && !busy?.() && close() }, card);
   document.body.append(backdrop);
   document.addEventListener('keydown', onKey);
   closeBtn.focus();

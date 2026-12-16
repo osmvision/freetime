@@ -220,7 +220,6 @@ async function dispatch(cmd, args) {
     }
     sessionStorage.setItem(KEY_STORE, JSON.stringify(secrets));
   }
-  if (cmd === 'surprise') args.req = JSON.parse(localStorage.getItem('freetime.mood.v2') || 'null');
   if (cmd === 'refresh') {
     const state = read();
     const key = JSON.stringify([state.config, state.library?.imported_at, keys()]);

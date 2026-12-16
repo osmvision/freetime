@@ -42,7 +42,7 @@ const store = {
 };
 
 /** The speaker button in a game window's header: sounds are off until switched on here. */
-function soundToggle() {
+export function soundToggle() {
   const b = h('button', { type: 'button', class: 'quiz-close game-sound', 'aria-label': 'Game sounds' });
   const show = () => {
     b.setAttribute('aria-pressed', String(soundOn()));
@@ -110,10 +110,12 @@ const AFTER_GAME = {
   reversi: ['board-games', 'daily-puzzle'],
   awale: ['board-games', 'card-night'],
   ultimate: ['daily-puzzle', 'board-games'],
+  tower: ['origami', 'card-night', 'board-games'],
 };
 const ideaIds = (game) => (AFTER_GAME[game] ?? ['board-games']).map((id) => `idea:${id}`);
 
-function ideaLine(game, closeGame) {
+/** The idea at the end of a game, with "Try it". Stays hidden when there is none to offer. */
+export function ideaLine(game, closeGame) {
   const box = h('div', { class: 'game-idea', hidden: true });
   api.gameIdea(ideaIds(game)).then(
     (c) => {

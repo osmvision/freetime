@@ -13,7 +13,7 @@ export const api = {
   onlineStatus: () => invoke('online_status'),
   refresh: () => invoke('refresh'),
   suggest: (req, exclude = [], party = [], mates = []) => invoke('suggest', { req, exclude, perCategory: 4, party, mates }),
-  surprise: (exclude = []) => invoke('surprise', { exclude }),
+  surprise: (req, exclude = [], party = [], mates = []) => invoke('surprise', { req, exclude, party, mates }),
   pick: (id) => invoke('pick', { id }),
   // Passed over for now (a light, fading signal) / never again (undone from Settings).
   passIdea: (id) => invoke('pass_idea', { id }),

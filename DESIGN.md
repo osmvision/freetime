@@ -168,13 +168,17 @@ VOID (jet red) and the quiz's STAMPED (carbon purple), 5px border, rotated -11°
 
 Start only punches a small hole in the ticket. The stamp comes after "I'm done", when you press it yourself (`ui/js/stamp.js`). Your mark is carbon purple ink, placed, tilted and inked the way you pressed it; the ticket on Discover and the ticket book show that same mark (`ui/js/imprint.js`).
 
+### Departure board
+"Surprise me" turns the ticket into a split-flap board (`ui/js/board.js`): navy like a ticket head, near-black flaps, capital Barlow Condensed, as tall as the ticket it stands in for, the title near the top. The titles that were on screen clatter past, then the letters lock from left to right onto the pick and its ticket is issued, under 2 seconds after the pick is known. No near misses: it never slows down next to another idea. A click, Enter, Space, Escape or R goes straight to the ticket. Reduced motion: the ticket at once. Screen readers only get the ticket.
+
 ### Games
 - **Game window:** one shared frame (`ui/js/game-window.js`): a navy coupon head (icon, name, then who or which number in figures, 44px head buttons), the status line, the board, the rule, the buttons. "Your turn" is a lavender band on the status line.
 - **Two-player tiles:** each tile shows a small game under way, drawn by the game's own board (not an icon), on a lavender stub with a dashed perforation, then the name and rule. Both actions are outlined: the page's one red is the quiz.
 - **Games of the day:** mini tickets two by two (Path, Zones, Guess the activity, Problem of the day), the number in figures, the play action outlined.
 - **Boards keep their material:** wood for draughts, chess and awalé, navy for Four in a row, Reversi and Ultimate tic-tac-toe, paper for Giant tic-tac-toe and Dots and boxes; where you may play is a small ring or a lavender grid, never a colour of its own.
 - **Marks are drawn:** crosses, rings, dots and checks are Lucide icons, never unicode glyphs.
-- **Motion:** a move slides, drops or pops once (`ui/js/play/fx.js`), under 300ms; nothing moves under reduced motion.
+- **Ticket Tower:** its panel on the Games page is a wide ticket: a round under way drawn by the game itself on the stub, then both actions outlined. Tickets are white paper in every theme (navy head with the number, purple ink, perforation, bars) and tear where they are cut; at night only the wall and the counter change, and the head gets lighter, because its edge is what you aim at. A perfect ticket keeps a purple head, or the player's colour when there are two. Colours are the `--tw-*` properties of `.tower-canvas`.
+- **Motion:** a move slides, drops or pops once (`ui/js/play/fx.js`), under 300ms; nothing moves under reduced motion. In Ticket Tower the sliding ticket stays, since it is the game; the shake, the falling pieces, the squash and the moving camera go.
 
 ## Do's and Don'ts
 

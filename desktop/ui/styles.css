@@ -10460,3 +10460,570 @@ body[data-view="messages"] .assistant-panel {
 }
 
 /* ================================================================ end of stamp it yourself */
+
+/* ================================================================ Ticket Tower (js/tower) */
+
+/* Paper stays paper, also at night: only the wall behind it and the counter change. draw.js reads these. */
+.tower-canvas {
+  --tw-stage: #efeaf7;
+  --tw-dot: rgba(75, 46, 131, 0.16);
+  --tw-paper: #ffffff;
+  --tw-paper-2: #f3eefb;
+  --tw-head: #0d1b3d;
+  --tw-head-ink: #f4f1ea;
+  --tw-ink: #4b2e83;
+  --tw-line: rgba(13, 27, 61, 0.34);
+  --tw-desk: #0d1b3d;
+  --tw-desk-ink: #cdbff0;
+  --tw-accent: #6a3fc0;
+  --tw-accent-ink: #ffffff;
+  --tw-flash: #ffffff;
+  --tw-wall-ink: var(--purple); /* written straight on the wall */
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.tower-seat.p0 .tower-canvas {
+  --tw-accent: #d7262d;
+}
+
+:root[data-theme="dark"] .tower-canvas {
+  --tw-stage: #0c1226;
+  --tw-dot: rgba(195, 177, 242, 0.17);
+  --tw-paper: #f1eefa;
+  --tw-paper-2: #ddd4f2;
+  --tw-head: #3a4f99; /* lighter than the navy of the page: its edge is what you aim at */
+  --tw-line: rgba(5, 8, 20, 0.6);
+  --tw-desk: #1a2850;
+  --tw-accent: #8f66e8;
+}
+
+:root[data-theme="dark"] .tower-seat.p0 .tower-canvas {
+  --tw-accent: #e2474d;
+}
+
+:root[data-contrast="high"] .tower-canvas {
+  --tw-stage: #ffffff;
+  --tw-dot: transparent;
+  --tw-paper: #ffffff;
+  --tw-paper-2: #ffffff;
+  --tw-head: #000000;
+  --tw-head-ink: #ffffff;
+  --tw-ink: #36167d;
+  --tw-line: #000000;
+  --tw-desk: #000000;
+  --tw-desk-ink: #ffffff;
+  --tw-accent: #5b1fd0;
+}
+
+:root[data-theme="dark"][data-contrast="high"] .tower-canvas {
+  --tw-stage: #000000;
+  --tw-head: #55555f;
+  --tw-line: #ffffff;
+  --tw-desk: #2b2b33;
+  --tw-accent: #7a3cf0;
+}
+
+:root[data-contrast="high"] .tower-seat {
+  border: 2px solid var(--line);
+}
+
+.tower {
+  width: 100%;
+}
+
+.tower-field {
+  position: relative;
+}
+
+.tower-clock {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.tower-bar {
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--lavender);
+}
+
+.tower-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--purple);
+  transform-origin: left;
+}
+
+.tower-time {
+  min-width: 2.4em;
+  color: var(--purple);
+  font: 700 22px/1 var(--figures);
+  text-align: right;
+}
+
+.tower.hurry .tower-bar {
+  height: 10px;
+}
+
+.tower-seats {
+  display: grid;
+  gap: 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* the focus stays here for the whole round: the ring must show without shouting */
+.tower-seats:focus-visible {
+  outline-color: var(--purple);
+}
+
+.tower-seats.two {
+  grid-template-columns: 1fr 1fr;
+}
+
+.tower-seat {
+  position: relative;
+  height: clamp(220px, calc(var(--viewport-height, 100vh) - 244px), 520px);
+  overflow: hidden;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+  transition: opacity 0.25s ease;
+}
+
+.tower-seat.p0 { --player: var(--red); }
+.tower-seat.p1 { --player: var(--purple); }
+
+/* small red text needs a lighter red at night */
+:root[data-theme="dark"] :is(.tower-seat.p0, .tower-key-row.p0, .tower-verdict.p0, .tower-total .p0) {
+  --player: #ff6b70;
+}
+
+.tower-seats.two .tower-seat {
+  border-top: 5px solid var(--player);
+}
+
+.tower[data-phase="play"] .tower-seat.out {
+  opacity: 0.55;
+}
+
+/* the score sits on the wall, above the tower: the canvas keeps all the height */
+.tower-hud {
+  position: absolute;
+  inset: 10px 12px auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.tower-points {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+
+.tower-seats.two .tower-points {
+  justify-items: end;
+}
+
+.tower-score {
+  color: var(--purple);
+  font: 700 44px/0.9 var(--figures);
+}
+
+/* how close the next wider ticket is */
+.tower-pips {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.tower-pips i {
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--purple);
+  border-radius: 50%;
+}
+
+.tower-pips i.on {
+  background: var(--purple);
+}
+
+.tower-who {
+  white-space: nowrap;
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  color: var(--player);
+  font: 800 17px/1 var(--display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.tower-key {
+  display: inline-grid;
+  place-items: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  border: 2px solid currentColor;
+  border-bottom-width: 4px;
+  border-radius: 7px;
+  background: var(--coupon);
+  color: var(--text);
+  font: 700 18px/1 var(--figures);
+  text-transform: none;
+}
+
+/* ---- before the round, the countdown, the pause */
+
+.tower-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: 10px;
+  pointer-events: none;
+}
+
+.tower-cover[hidden],
+.tower-result[hidden] {
+  display: none;
+}
+
+.tower-card {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  width: min(400px, 100%);
+  padding: 20px;
+  border-radius: 12px;
+  background: var(--coupon);
+  box-shadow: var(--shadow);
+  text-align: center;
+  pointer-events: auto;
+}
+
+.tower-how,
+.tower-hint {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.tower-hint {
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.tower-card .btn.primary {
+  min-width: 170px;
+  justify-content: center;
+}
+
+.tower-pace .seg-btn {
+  min-height: 44px;
+}
+
+.tower-pace .seg-btn[aria-pressed="true"] {
+  background: var(--coupon);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.tower-keys {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+}
+
+.tower-key-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  color: var(--purple);
+}
+
+.tower-key-row.p0 {
+  color: var(--player, var(--red));
+}
+
+.tower-key-who {
+  font: 800 17px/1 var(--display);
+  letter-spacing: 0.06em;
+  text-align: right;
+  text-transform: uppercase;
+}
+
+.tower-key-row .btn {
+  justify-self: start;
+  min-height: 44px;
+}
+
+.tower-key-row .btn.waiting {
+  border-style: dashed;
+}
+
+.tower-count {
+  color: var(--purple);
+  font: 800 150px/1 var(--display);
+  text-shadow: 0 0 0 8px var(--coupon);
+}
+
+.tower-paused {
+  font: 800 28px/1 var(--display);
+  text-transform: uppercase;
+}
+
+/* ---- the end: the tower on one side, the result on the other */
+
+.tower.over {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  align-items: center;
+  gap: 22px;
+}
+
+.tower-result {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  min-width: 0;
+  text-align: center;
+}
+
+/* the round is over: only the tower and its score stay */
+.tower.over :is(.tower-clock, .tower-pips, .tower-who .tower-key) {
+  display: none;
+}
+
+.tower.over .tower-seats.two :is(.tower-hud, .tower-points) {
+  display: grid;
+  justify-items: start;
+}
+
+/* someone is still pressing to drop a ticket */
+.tower-result.fresh {
+  pointer-events: none;
+}
+
+.tower-verdict {
+  margin: 0;
+  font: 800 30px/1.05 var(--display);
+  text-transform: uppercase;
+}
+
+.tower-verdict.p0,
+.tower-total .p0 {
+  color: var(--player, var(--red));
+}
+
+.tower-verdict.p1,
+.tower-total .p1 {
+  color: var(--purple);
+}
+
+.tower-total {
+  margin: 0;
+  color: var(--purple);
+  font: 700 22px/1 var(--display);
+  text-transform: uppercase;
+}
+
+.tower-total strong {
+  font: 700 76px/0.95 var(--figures);
+}
+
+.tower-total.versus {
+  color: var(--text-3);
+}
+
+.tower-detail {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 15px;
+}
+
+.tower-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.tower-stamp.stamp {
+  top: 40%;
+  left: 50%;
+  border-width: 4px;
+  background: var(--coupon);
+  color: var(--purple);
+  font-size: 34px;
+  white-space: nowrap;
+}
+
+.tower-seats.two .tower-stamp.stamp {
+  color: var(--player);
+  font-size: 26px;
+}
+
+.tower-result .game-idea {
+  text-align: left;
+}
+
+/* ---- the ticket on the Games page */
+
+.tower-promo {
+  display: grid;
+  grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+  overflow: hidden;
+  margin-bottom: 22px;
+  padding: 0;
+}
+
+.tower-promo-stub {
+  height: 188px;
+  border-right: 2px dashed var(--lavender-line);
+}
+
+.tower-promo-main {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  padding: 18px 24px;
+}
+
+.tower-promo-best {
+  margin: 0 0 12px;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.tower-promo-best strong {
+  color: var(--purple);
+  font: 700 19px/1 var(--figures);
+}
+
+.tower-promo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.tower-promo-actions .btn {
+  min-height: 44px;
+}
+
+@container app-viewport (max-width: 700px) {
+  .tower-promo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tower-promo-stub {
+    height: 168px;
+    border-right: 0;
+    border-bottom: 2px dashed var(--lavender-line);
+  }
+
+  .tower-window .quiz-body {
+    padding: 10px 10px 14px;
+  }
+
+  .tower.over {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .tower.over .tower-seat {
+    height: 250px;
+  }
+
+  .tower-seats.two {
+    gap: 6px;
+  }
+
+  .tower-hud {
+    inset: 8px 8px auto;
+  }
+
+  .tower-score {
+    font-size: 36px;
+  }
+
+  .tower-who {
+    font-size: 15px;
+  }
+
+  .tower-total strong {
+    font-size: 60px;
+  }
+}
+
+/* ================================================================ end of Ticket Tower */
+
+/* ================================================================ departure board (js/board.js) */
+
+/* Split flaps on the navy of the ticket heads. The same height as the ticket it stands in for, so
+   nothing below moves when it arrives. */
+.departures {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--flap));
+  gap: 8px 4px;
+  align-content: start;
+  justify-content: center;
+  padding-top: 34px;
+  overflow: hidden;
+  border-radius: var(--r-ticket);
+  background: var(--navy);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  transition: height 0.3s var(--ease);
+}
+
+.flap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: var(--flap-height);
+  border-radius: 4px;
+  background: #060d22;
+  color: var(--on-navy);
+  font: 700 calc(var(--flap) * 1.25) / 1 var(--display);
+  white-space: pre;
+}
+
+/* the hinge */
+.flap::after {
+  content: "";
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 1px;
+  background: rgb(0 0 0 / 0.7);
+}
+
+/* The board is black there: the flaps stand out in grey. */
+:root[data-contrast="high"] .flap {
+  background: var(--navy-2);
+}
+
+/* where the next ticket is measured */
+.ticket-measure {
+  position: absolute;
+  width: var(--width);
+  visibility: hidden;
+}
+
+/* ================================================================ end of departure board */
