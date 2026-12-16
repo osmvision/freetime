@@ -370,6 +370,14 @@ test('tower duel: finished duels can be removed, one by one or all at once', asy
 
   await group.getByRole('button', { name: 'Clear history' }).click();
   await expect(group.locator('.duel'), 'the first click only asks').toHaveCount(2);
+  // The list refreshes in between: the question stays.
+  await page.evaluate(() => { document.querySelector('.duel-group .armed').id = 'before'; document.dispatchEvent(new CustomEvent('tower-duels-changed')); });
+  await expect(page.locator('#before')).toHaveCount(0);
+  await expect(group.locator('.armed')).toHaveText('Click again to clear the history');
+  // Left alone, it stops asking.
+  await page.clock.runFor(4100);
+  await expect(group.locator('.armed')).toHaveCount(0);
+  await group.getByRole('button', { name: 'Clear history' }).click();
   await group.getByRole('button', { name: 'Click again to clear the history' }).click();
   await expect(group).toHaveCount(0);
   await expect(matches(page).locator('.duel-your_turn'), 'a duel to play stays').toHaveCount(1);

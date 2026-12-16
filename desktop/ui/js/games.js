@@ -221,19 +221,33 @@ async function renderMatches(box, ctx) {
 const FINISHED_SHOWN = 5;
 let finishedAll = false;
 
-/** Empties a list of finished games, on a second click: there is no undo. */
-function clearButton(clear, reload) {
-  const clearAll = btn({ label: 'Clear history', icon: 'trash-2', kind: 'quiet', small: true });
-  let armed = null;
-  clearAll.addEventListener('click', async () => {
-    if (!armed) {
-      clearAll.classList.add('armed');
-      clearAll.lastChild.textContent = 'Click again to clear the history';
-      armed = setTimeout(reload, 4000);
+/** The "Clear history" buttons waiting for their second click, by list: { timer, show }. */
+const asking = {};
+
+/** Empties a list of finished games, on a second click: there is no undo. The question survives a refresh of the list. */
+function clearButton(list, clear, reload) {
+  const button = btn({ label: 'Clear history', icon: 'trash-2', kind: 'quiet', small: true });
+  const show = (armed) => {
+    button.classList.toggle('armed', armed);
+    button.lastChild.textContent = armed ? 'Click again to clear the history' : 'Clear history';
+  };
+  if (asking[list]) {
+    asking[list].show = show;
+    show(true);
+  }
+  button.addEventListener('click', async () => {
+    if (!asking[list]) {
+      const timer = setTimeout(() => {
+        asking[list].show(false);
+        delete asking[list];
+      }, 4000);
+      asking[list] = { timer, show };
+      show(true);
       return;
     }
-    clearTimeout(armed);
-    clearAll.disabled = true;
+    clearTimeout(asking[list].timer);
+    delete asking[list];
+    button.disabled = true;
     try {
       await clear();
       toast('History cleared', 'ok');
@@ -242,7 +256,7 @@ function clearButton(clear, reload) {
     }
     reload();
   });
-  return clearAll;
+  return button;
 }
 
 function finishedGroup(items, reload) {
@@ -250,7 +264,7 @@ function finishedGroup(items, reload) {
   return h(
     'div',
     { class: 'duel-group' },
-    h('div', { class: 'duel-group-head' }, h('h3', { class: 'duel-group-title' }, 'Finished'), clearButton(() => api.hideFinishedMatches(), reload)),
+    h('div', { class: 'duel-group-head' }, h('h3', { class: 'duel-group-title' }, 'Finished'), clearButton('games', () => api.hideFinishedMatches(), reload)),
     h('ul', { class: 'duel-list' }, shown.map((m) => matchRow(m, reload))),
     items.length > FINISHED_SHOWN
       ? btn({
@@ -273,7 +287,7 @@ function finishedTowers({ finished: rows, clear }, reload) {
   return h(
     'div',
     { class: 'duel-group' },
-    h('div', { class: 'duel-group-head' }, h('h3', { class: 'duel-group-title' }, 'Finished tower duels'), clearButton(clear, reload)),
+    h('div', { class: 'duel-group-head' }, h('h3', { class: 'duel-group-title' }, 'Finished tower duels'), clearButton('towers', clear, reload)),
     h('ul', { class: 'duel-list' }, towersAll ? rows : rows.slice(0, 3)),
     rows.length > 3
       ? btn({ label: towersAll ? 'Show fewer' : `Show ${rows.length - 3} more`, icon: towersAll ? null : 'chevron-down', kind: 'quiet', small: true, onclick: () => {
