@@ -369,12 +369,15 @@ as $$
   )
 $$;
 
-alter function public.export_my_data() rename to export_my_data_before_tower_duels;
-alter function public.export_my_data_before_tower_duels() set schema private;
-
-create function public.export_my_data() returns jsonb
+-- Replaced in one step, so it is never missing and keeps its owner and grants: the definition of
+-- 20261121140000_match_presence.sql, plus the last line.
+create or replace function public.export_my_data() returns jsonb
 language sql stable security invoker set search_path = ''
-return private.export_my_data_before_tower_duels() || private.export_my_tower_duels();
+return private.export_my_data_before_presence() || jsonb_build_object('game_presence', (
+  select coalesce(jsonb_agg(jsonb_build_object('match', p.match_id, 'seen_at', p.seen_at) order by p.seen_at), '[]'::jsonb)
+  from public.match_presence p
+  where p.user_id = (select auth.uid())
+)) || private.export_my_tower_duels();
 
 -- ---------------------------------------------------------------- function grants
 
@@ -387,7 +390,7 @@ revoke all on function
   public.tower_duel_load(uuid, uuid),
   public.tower_duel_play(uuid, uuid, jsonb, integer, integer, integer),
   public.drop_tower_duel(uuid), public.my_tower_duels(), public.tower_duel_runs(uuid),
-  private.export_my_tower_duels(), public.export_my_data()
+  private.export_my_tower_duels()
 from public, anon, authenticated;
 grant execute on function
   public.tower_round_begin(uuid, integer),
@@ -398,5 +401,5 @@ grant execute on function
 to service_role;
 grant execute on function
   public.drop_tower_duel(uuid), public.my_tower_duels(), public.tower_duel_runs(uuid),
-  private.export_my_tower_duels(), public.export_my_data()
+  private.export_my_tower_duels()
 to authenticated;

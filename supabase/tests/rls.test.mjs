@@ -2403,11 +2403,6 @@ test('tower duels: in your export, and deleted with either account', async () =>
     assert.equal(mine.tower_duels[0].their_score, played.score);
     assert.ok(!JSON.stringify(mine).includes(JSON.stringify(presses)), 'never the other player’s presses');
     assert.equal(mine.tower_rounds[0].seed, sent.seed);
-    // Everything exported before is still there, unchanged.
-    await db.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: ALICE })]);
-    const before = (await db.query('select private.export_my_data_before_tower_duels() as d')).rows[0].d;
-    const { tower_duels: _duels, tower_rounds: _rounds, ...rest } = mine;
-    assert.deepEqual(rest, before);
     assert.deepEqual(await data(CAROL).then((d) => [d.tower_duels, d.tower_rounds]), [[], []]);
     await refused(step, null, 'select public.export_my_data()');
 
@@ -2420,7 +2415,7 @@ test('tower duels: in your export, and deleted with either account', async () =>
   });
 });
 
-test('tower duels: the migration only adds, and changes nothing that exists', async () => {
+test('tower duels: the migration only adds, the export keeps everything, and the undo steps restore it all', async () => {
   const file = '20261122120000_tower_duels.sql';
   const old = new PGlite();
   await old.exec(readFileSync(join(here, 'supabase-shim.sql'), 'utf8'));
@@ -2431,41 +2426,61 @@ test('tower duels: the migration only adds, and changes nothing that exists', as
   await old.query("insert into public.friendships (requester, addressee, status) values ($1, $2, 'accepted')", [ALICE, BOB]);
   await old.query("insert into public.duels (challenger, opponent, questions) values ($1, $2, '{q001,q011,q024,q032,q043}')", [ALICE, BOB]);
 
-  /** Every function, column, constraint, index, policy, trigger and grant of the project, and every row. */
+  /** Every function, column, table, index, constraint, policy, trigger and right of the project, and every row. */
   const snapshot = async () => {
     const all = new Map();
     const add = async (kind, sql) => {
       for (const r of (await old.query(sql)).rows) all.set(`${kind} ${r.name}`, r.def);
     };
     const ours = "n.nspname in ('public', 'private')";
-    await add('function', `select p.oid::text || ' ' || n.nspname || '.' || p.oid::regprocedure::text as name, pg_get_functiondef(p.oid) || coalesce(p.proacl::text, '') as def
-      from pg_proc p join pg_namespace n on n.oid = p.pronamespace where ${ours} and p.prokind = 'f'`);
-    await add('column', `select c.oid::regclass::text || '.' || a.attname as name, format_type(a.atttypid, a.atttypmod) || a.attnotnull || coalesce(pg_get_expr(d.adbin, d.adrelid), '') || coalesce(a.attacl::text, '') as def
-      from pg_attribute a join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace left join pg_attrdef d on d.adrelid = c.oid and d.adnum = a.attnum
+    const functions = `from pg_proc p join pg_namespace n on n.oid = p.pronamespace where ${ours} and p.prokind = 'f'`;
+    await add('function', `select p.oid::regprocedure::text as name, pg_get_functiondef(p.oid) as def ${functions}`);
+    // The same object (oid), owner, grants, security mode, volatility, settings and answer.
+    await add('function rights', `select p.oid::regprocedure::text as name,
+      concat_ws('|', p.oid, p.proowner, p.proacl::text, p.prosecdef, p.provolatile, p.proconfig::text, p.prorettype) as def ${functions}`);
+    await add('column', `select c.oid::regclass::text || '.' || a.attname as name,
+      concat_ws('|', format_type(a.atttypid, a.atttypmod), a.attnotnull, pg_get_expr(d.adbin, d.adrelid), a.attacl::text) as def
+      from pg_attribute a join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace
+      left join pg_attrdef d on d.adrelid = c.oid and d.adnum = a.attnum
       where ${ours} and a.attnum > 0 and not a.attisdropped and c.relkind in ('r', 'v')`);
-    await add('table', `select c.oid::regclass::text as name, c.relkind::text || c.relrowsecurity || coalesce(c.relacl::text, '') as def
+    await add('table', `select c.oid::regclass::text as name, concat_ws('|', c.relkind, c.relrowsecurity, c.relowner, c.relacl::text) as def
       from pg_class c join pg_namespace n on n.oid = c.relnamespace where ${ours} and c.relkind in ('r', 'v', 'i', 'S')`);
     await add('constraint', `select c.conrelid::regclass::text || '.' || c.conname as name, pg_get_constraintdef(c.oid) as def
       from pg_constraint c join pg_namespace n on n.oid = c.connamespace where ${ours}`);
     await add('policy', "select tablename || '.' || policyname as name, concat_ws('|', cmd, roles::text, qual, with_check) as def from pg_policies");
-    await add('trigger', `select t.tgrelid::regclass::text || '.' || t.tgname as name, pg_get_triggerdef(t.oid) as def from pg_trigger t where not t.tgisinternal`);
+    await add('trigger', "select t.tgrelid::regclass::text || '.' || t.tgname as name, pg_get_triggerdef(t.oid) as def from pg_trigger t where not t.tgisinternal");
     for (const { t } of (await old.query("select schemaname || '.' || tablename as t from pg_tables where schemaname in ('public', 'private', 'auth')")).rows) {
       await add(`row of ${t}`, `select md5(x::text) as name, x::text as def from ${t} x`);
     }
     return all;
   };
+  /** Alice's export, called as the app does. */
+  const exported = async () => {
+    await old.exec('begin; set local role authenticated');
+    await old.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: ALICE })]);
+    const { exported_at: _now, ...data } = (await old.query('select public.export_my_data() as d')).rows[0].d;
+    await old.exec('rollback');
+    return data;
+  };
 
   const before = await snapshot();
+  const exportBefore = await exported();
+  assert.equal(exportBefore.quiz_duels.length, 1);
   await old.exec(readFileSync(join(migrations, file), 'utf8'));
   const after = await snapshot();
-  const changed = [...before].filter(([k, def]) => after.get(k) !== def).map(([k]) => k);
-  // The one exception: the old export moves aside (same function, same grants), called by the new one.
-  assert.equal(changed.length, 1, changed.join('\n'));
-  assert.match(changed[0], /^function \d+ public\.export_my_data\(\)$/);
-  const oid = changed[0].split(' ')[1];
-  const moved = [...after].filter(([k]) => k.startsWith(`function ${oid} `));
-  assert.equal(moved.length, 1);
-  assert.equal(moved[0][1].replace('private.export_my_data_before_tower_duels', 'public.export_my_data'), before.get(changed[0]));
-  for (const k of after.keys()) if (!before.has(k)) assert.match(k, /tower|export_my_data\(\)$/, k);
+  // One body changed, and nothing else: not even that function's identity, owner or grants.
+  assert.deepEqual([...before].filter(([k, def]) => after.get(k) !== def).map(([k]) => k), ['function export_my_data()']);
+  for (const k of after.keys()) if (!before.has(k)) assert.match(k, /tower/, k);
+  assert.deepEqual(await exported(), { ...exportBefore, tower_duels: [], tower_rounds: [] });
+
+  // The undo steps of the release document, as written there, with a duel in the tables.
+  await old.query('insert into public.tower_duels (challenger, opponent, rules) values ($1, $2, 1)', [ALICE, BOB]);
+  const undo = readFileSync(join(here, '../../docs/tower-duels-release.md'), 'utf8').match(/```sql\r?\n(-- undo[\s\S]*?)```/);
+  assert.ok(undo, 'the release document has its undo script');
+  await old.exec(undo[1]);
+  assert.deepEqual(Object.fromEntries(await snapshot()), Object.fromEntries(before));
+  assert.deepEqual(await exported(), exportBefore);
+  // And it can be applied again afterwards.
+  await old.exec(readFileSync(join(migrations, file), 'utf8'));
   await old.close();
 });
