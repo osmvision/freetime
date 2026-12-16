@@ -398,7 +398,7 @@ test('the problem of the day: a wrong move is undone, the winning line solves it
     else {
       await game.locator(`[data-cell="${m.from}"]`).click();
       await game.locator(`[data-cell="${m.to}"]`).click();
-      if (m.promo) await game.getByRole('button', { name: { q: 'queen', r: 'rook', b: 'bishop', n: 'knight' }[m.promo] }).click();
+      if (m.promo) await game.getByRole('button', { name: { q: 'queen', r: 'rook', b: 'bishop', n: 'knight' }[m.promo], exact: true }).click();
     }
   };
   if (plan.bad) {
