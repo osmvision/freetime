@@ -306,7 +306,7 @@ test('"Surprise me" turns the board, locks onto the pick and issues its ticket',
     const flaps = document.querySelector('.departures').children;
     const look = () => {
       if (!flaps[0].isConnected) return;
-      window.last = [...flaps].map((f) => f.textContent).join('').replace(/ +/g, ' ').trim();
+      window.last = [...flaps].map((f) => f.textContent).join('').replace(/ +/g, '');
       requestAnimationFrame(look);
     };
     look();
@@ -315,7 +315,8 @@ test('"Surprise me" turns the board, locks onto the pick and issues its ticket',
   await expect(page.locator('.coupon')).toContainText('Surprise');
   await expect(board(page)).toHaveCount(0);
   expect(draws).toHaveLength(1);
-  expect(await page.evaluate(() => window.last)).toBe(draws[0].title.toUpperCase());
+  // Without the spaces: a title that fills a line to its end has none there, the next line does the job.
+  expect(await page.evaluate(() => window.last)).toBe(draws[0].title.toUpperCase().replace(/ +/g, ''));
   await expect(leadTitle(page)).toHaveText(draws[0].title);
   // The keyboard stays on the button, ready for another draw.
   await expect(page.getByRole('button', { name: 'Surprise me' })).toBeFocused();
