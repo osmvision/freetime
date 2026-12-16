@@ -159,9 +159,7 @@ fn read_env_file(path: &Path) -> Vec<(String, String)> {
 pub fn save_user_key(name: &str, value: Option<&str>) -> Result<()> {
     let path = user_env_path();
     let text = fs::read_to_string(&path).unwrap_or_default();
-    fs::create_dir_all(config::config_dir())?;
-    fs::write(&path, upsert(&text, name, value))?;
-    Ok(())
+    crate::store::write(&path, upsert(&text, name, value))
 }
 
 /// Replaces (or removes) one assignment and keeps every other line as it was.

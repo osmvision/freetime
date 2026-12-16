@@ -139,12 +139,7 @@ impl QuizLog {
     }
 
     pub fn save(&self) -> Result<()> {
-        let path = Self::path();
-        if let Some(dir) = path.parent() {
-            fs::create_dir_all(dir)?;
-        }
-        fs::write(path, serde_json::to_string_pretty(self)?)?;
-        Ok(())
+        crate::store::write(&Self::path(), serde_json::to_string_pretty(self)?)
     }
 
     pub fn get(&self, day: NaiveDate) -> Option<Score> {

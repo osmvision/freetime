@@ -187,9 +187,7 @@ pub fn load_friends() -> Vec<Friend> {
 }
 
 pub fn save_friends(friends: &[Friend]) -> Result<()> {
-    fs::create_dir_all(config::data_dir())?;
-    fs::write(friends_path(), serde_json::to_string_pretty(friends)?)?;
-    Ok(())
+    crate::store::write(&friends_path(), serde_json::to_string_pretty(friends)?)
 }
 
 /// Adds a friend, or updates the one with the same name (a fresh code replaces the old one).
