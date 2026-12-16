@@ -304,7 +304,8 @@ on the resource's own page first, prefer MIT, ISC or CC0, and credit it. Do not 
    budget and mood.
 4. Phase 3: **done** (`ticket-tower`): solo, slower speed and two players on one keyboard.
 5. Phase 4: **in progress** (`tower-duels`). The server side is written and tested, and not live yet: see
-   [tower-duels-release.md](tower-duels-release.md).
+   [tower-duels-release.md](tower-duels-release.md). The screens are built too (`tower-duel-screens`): they stay
+   hidden until the server has the duels.
 6. Phase 5: **in progress** (`paper-town`): prototype, then decide.
 
 Decided in December 2026: one release, 0.7, once all of this is done and tried by hand. The sounds still need to be
