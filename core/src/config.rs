@@ -141,10 +141,6 @@ impl Config {
     }
 
     pub fn save(&self) -> Result<()> {
-        let path = config_path();
-        if let Some(dir) = path.parent() {
-            fs::create_dir_all(dir)?;
-        }
-        fs::write(&path, toml::to_string_pretty(self)?).with_context(|| format!("writing {}", path.display()))
+        crate::store::write(&config_path(), toml::to_string_pretty(self)?)
     }
 }

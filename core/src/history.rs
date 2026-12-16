@@ -1,12 +1,12 @@
 //! What the user picked and how they rated it. Drives taste learning.
 
-use crate::{config, model::*};
+use crate::{config, model::*, store};
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{HashMap, HashSet},
     fs,
-    path::PathBuf,
+    path::{Path, PathBuf},
 };
 
 /// Ask how a pick went once at least this much time has passed.
@@ -282,19 +282,38 @@ impl History {
     }
 
     pub fn load() -> History {
-        fs::read_to_string(Self::path())
-            .ok()
-            .and_then(|s| serde_json::from_str(&s).ok())
-            .unwrap_or_default()
+        Self::load_from(&Self::path())
     }
 
     pub fn save(&self) -> Result<()> {
-        let path = Self::path();
-        if let Some(dir) = path.parent() {
-            fs::create_dir_all(dir)?;
+        self.save_to(&Self::path())
+    }
+
+    /// The history, or its backup (the save before) if the file is damaged. The damaged file is
+    /// copied aside, so the next save doesn't erase what could still be read in it by hand.
+    fn load_from(path: &Path) -> History {
+        match store::read(path) {
+            Ok(bytes) => match serde_json::from_slice(&bytes) {
+                Ok(history) => return history,
+                Err(_) => {
+                    let _ = fs::write(store::sibling(path, ".damaged"), bytes);
+                }
+            },
+            // No file: a new user, or someone who deleted it on purpose. The backup stays out of it.
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return History::default(),
+            Err(_) => {}
         }
-        fs::write(path, serde_json::to_string_pretty(self)?)?;
-        Ok(())
+        store::read(&store::sibling(path, ".bak")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    }
+
+    fn save_to(&self, path: &Path) -> Result<()> {
+        // Only a file that still reads becomes the backup: a damaged one never replaces a good one.
+        if let Ok(last) = store::read(path) {
+            if serde_json::from_slice::<History>(&last).is_ok() {
+                let _ = store::write(&store::sibling(path, ".bak"), last);
+            }
+        }
+        store::write(path, serde_json::to_string_pretty(self)?)
     }
 
     /// Records that the idea was started. Returns its timestamp, which `rate` takes with the id.
@@ -608,6 +627,62 @@ mod tests {
     fn at(y: i32, m: u32, d: u32, h: u32) -> chrono::DateTime<chrono::Local> {
         use chrono::TimeZone;
         chrono::Local.with_ymd_and_hms(y, m, d, h, 0, 0).single().unwrap()
+    }
+
+    /// A history of `n` picks.
+    fn picks(n: i64) -> History {
+        History { entries: (0..n).map(|ts| entry("x", Category::Sport, None, ts)).collect(), ..History::default() }
+    }
+
+    fn temp_history(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("freetime-history-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        dir.join("history.json")
+    }
+
+    #[test]
+    fn a_damaged_history_comes_back_from_its_backup() {
+        let path = temp_history("damaged");
+        assert!(History::load_from(&path).entries.is_empty(), "a new user starts empty");
+        picks(1).save_to(&path).unwrap();
+        picks(2).save_to(&path).unwrap();
+        picks(3).save_to(&path).unwrap();
+        assert_eq!(History::load_from(&path).entries.len(), 3);
+
+        // Cut in the middle, emptied, or full of zeros, as a power cut can leave it.
+        let whole = fs::read(&path).unwrap();
+        for broken in [whole[..whole.len() / 2].to_vec(), Vec::new(), vec![0; whole.len()]] {
+            fs::write(&path, &broken).unwrap();
+            assert_eq!(History::load_from(&path).entries.len(), 2, "the save before");
+            assert_eq!(fs::read(store::sibling(&path, ".damaged")).unwrap(), broken, "kept aside");
+        }
+
+        // The next save puts everything right, and the damaged file never became the backup.
+        let mut h = History::load_from(&path);
+        h.entries.push(entry("y", Category::Food, None, 9));
+        h.save_to(&path).unwrap();
+        assert_eq!(History::load_from(&path).entries.len(), 3);
+        fs::write(&path, "{").unwrap();
+        assert_eq!(History::load_from(&path).entries.len(), 2);
+
+        // Deleting the file by hand starts again from nothing.
+        fs::remove_file(&path).unwrap();
+        assert!(History::load_from(&path).entries.is_empty());
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn reading_while_saving_never_sees_half_a_history() {
+        let path = temp_history("busy");
+        picks(40).save_to(&path).unwrap();
+        std::thread::scope(|s| {
+            let saving = s.spawn(|| (0..60).for_each(|_| picks(40).save_to(&path).unwrap()));
+            while !saving.is_finished() {
+                assert_eq!(History::load_from(&path).entries.len(), 40);
+            }
+        });
+        assert!(!store::sibling(&path, ".damaged").exists(), "the file itself was always whole");
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
     #[test]
