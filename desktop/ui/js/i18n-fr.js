@@ -1362,6 +1362,44 @@ export const exact = {
   'A surprise': 'Une surprise',
   // The highway code gift.
   'A highway code book': 'Un livre du code de la route',
+  // ------------------------------------------------------------ ticket tower
+  'Ticket Tower': 'Tour de tickets',
+  'One minute, one button': 'Une minute, un seul bouton',
+  'One minute, one key each': 'Une minute, une touche chacun',
+  'Drop each ticket on the pile. What hangs over is torn off. Five perfect drops in a row make the ticket wider.': 'Pose chaque ticket sur la pile. Ce qui dépasse est déchiré. Cinq tickets parfaits de suite, et le ticket s’élargit.',
+  'Space, Enter, a click or a tap drops the ticket.': 'Espace, Entrée, un clic ou une tape : le ticket tombe.',
+  'On a touch screen, each player taps their half.': 'Sur un écran tactile, chacun tape sur sa moitié.',
+  'Stack the tickets for one minute, with one button. What hangs over is torn off.': 'Empile les tickets pendant une minute, avec un seul bouton. Ce qui dépasse est déchiré.',
+  'The tower. Space or Enter drops the ticket.': 'La tour. Espace ou Entrée fait tomber le ticket.',
+  'The two towers. Each player drops with their own key.': 'Les deux tours. Chacun fait tomber ses tickets avec sa touche.',
+  'Speed': 'Vitesse',
+  'Slower': 'Plus lente',
+  'Two players': 'À deux',
+  'Your best': 'Ton record',
+  'Press a key': 'Appuie sur une touche',
+  'Space': 'Espace',
+  'Enter': 'Entrée',
+  'Up arrow': 'Flèche haut',
+  'Down arrow': 'Flèche bas',
+  'Left arrow': 'Flèche gauche',
+  'Right arrow': 'Flèche droite',
+  'Keys': 'Touches',
+  'Get ready': 'Prêts ?',
+  'Go!': 'Partez !',
+  'Drop the ticket on the pile': 'Pose le ticket sur la pile',
+  'Paused': 'En pause',
+  'Continue': 'Continuer',
+  '10 seconds left': 'Plus que 10 secondes',
+  'Perfect!': 'Parfait !',
+  'Wider!': 'Plus large !',
+  'five in a row, a wider ticket': 'cinq de suite, un ticket plus large',
+  'New best!': 'Nouveau record !',
+  'New best': 'Record',
+  'A whole minute!': 'Une minute entière !',
+  'Nice tower': 'Jolie tour',
+  'It’s a tie!': 'Égalité !',
+  'Winner': 'Gagné',
+  'Best': 'Record',
 };
 
 export const patterns = [
@@ -1565,6 +1603,22 @@ export const patterns = [
   ['Fire · {n0}', 'Génial · {0}'],
 
 
+  // ticket tower
+  ['Player {n0}', 'Joueur {0}'],
+  ['Player {n0} wins!', 'Le joueur {0} gagne !'],
+  ['Player {n0} is out', 'Le joueur {0} est éliminé'],
+  ['Player {n0}: press your key', 'Joueur {0} : appuie sur ta touche'],
+  ['Player {n0}: five in a row, a wider ticket', 'Joueur {0} : cinq de suite, un ticket plus large'],
+  ['Player {n0}: {n1} tickets', 'Joueur {0} : {1} tickets'],
+  ['Change the key of player {n0}', 'Changer la touche du joueur {0}'],
+  ['{n0} ticket', '{0} ticket'],
+  ['{n0} tickets', '{0} tickets'],
+  ['{n0} perfect', '{0} parfaits'],
+  ['Your best: {n0}', 'Ton record : {0}'],
+  ['Time’s up! {n0} points', 'Temps écoulé ! {0} points'],
+  ['Time’s up! {n0} point', 'Temps écoulé ! {0} point'],
+  ['Missed! {n0} points', 'Raté ! {0} points'],
+  ['Missed! {n0} point', 'Raté ! {0} point'],
 ];
 
 /** Game and video details: also safe inside titles and descriptions. */

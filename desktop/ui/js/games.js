@@ -1,4 +1,4 @@
-// Games: the daily quiz, quiz duels with friends, and two-player games (Four in a row, Giant
+// Games: the daily quiz, quiz duels with friends, Ticket Tower, and two-player games (Four in a row, Giant
 // tic-tac-toe, Draughts, Dots and boxes, Torpedoes, Chess) against the computer or a friend. A duel is 5
 // questions for both players; the server picks them and keeps the score. Online games are checked
 // move by move on the server with the same rules as the app (js/play/rules.js).
@@ -12,6 +12,7 @@ import { renderPuzzles } from './puzzles/screen.js';
 import { GAME_INFO, challenge, clockPicker, optionsPicker, playComputer, playOnline, savedClock, savedOptions } from './play/screen.js';
 import { board } from './play/boards.js';
 import { newGame, play } from './play/rules.js';
+import { renderTower } from './tower/screen.js';
 
 const DAY = 86400000;
 
@@ -50,6 +51,7 @@ export async function refreshMatchDot() {
 export async function render(root, ctx, { invitation } = {}) {
   const quizBox = h('div', { class: 'games-quiz' });
   const puzzlesBox = h('section', { class: 'panel puzzles' });
+  const towerBox = h('section', { class: 'panel tower-promo' });
   const duelsBox = h('section', { class: 'panel duels' });
   const matchesBox = h('section', { class: 'panel duels matches', hidden: true });
   const gamesBox = h('section', { class: 'panel play-games' });
@@ -58,9 +60,10 @@ export async function render(root, ctx, { invitation } = {}) {
     root,
     pageHead('Games', 'The quiz and the puzzles of the day, quiz duels, and games to play with a friend or the computer.',
       btn({ label: 'Game rankings', icon: 'trophy', small: true, onclick: () => rankingBox.querySelector('h2')?.focus() })),
-    quizBox, puzzlesBox, matchesBox, gamesBox, duelsBox, rankingBox,
+    quizBox, puzzlesBox, towerBox, matchesBox, gamesBox, duelsBox, rankingBox,
   );
   renderPuzzles(puzzlesBox);
+  renderTower(towerBox);
   renderGameRanking(rankingBox, ctx);
   const reloadMatches = () => renderMatches(matchesBox, ctx);
   renderQuiz(quizBox, ctx);
