@@ -179,6 +179,32 @@ test('Start, then "I’m done" and one tap to say how it was', async ({ page }) 
   await expect(page.locator('#view-discover .strip').filter({ hasText: title })).toHaveCount(0);
 });
 
+// Not rating isn't "didn't do it": the ticket of the day (always a built-in idea) keeps its stamp.
+test('Skip after "I’m done", or taking a rating back, keeps the stamp', async ({ page }) => {
+  page.on('popup', (popup) => popup.close().catch(() => {}));
+  await openDiscover(page);
+  const daily = page.locator('.mini-ticket.daily');
+  const title = (await daily.locator('strong').textContent()).trim();
+  await daily.getByRole('button').click();
+  await page.locator('.now-strip').getByRole('button', { name: 'I’m done' }).click();
+  const rate = page.locator('#view-discover .strip').filter({ hasText: `How was ${title}?` });
+  await rate.getByRole('button', { name: 'Skip' }).click();
+  await expect(rate).toHaveCount(0);
+  await page.reload();
+  await expect(daily).toContainText('Stamped');
+
+  await page.getByRole('button', { name: 'History', exact: true }).click();
+  const loved = page.getByRole('button', { name: `Loved it: ${title}` });
+  await expect(loved).toHaveAttribute('aria-pressed', 'false');
+  await loved.click();
+  await expect(loved).toHaveAttribute('aria-pressed', 'true');
+  await loved.click();
+  await expect(loved).toHaveAttribute('aria-pressed', 'false');
+  await page.reload();
+  await page.getByRole('button', { name: 'Discover', exact: true }).click();
+  await expect(daily).toContainText('Stamped');
+});
+
 test('on a phone, the context folds into one line that opens on a tap', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openDiscover(page);
@@ -398,7 +424,7 @@ test('the problem of the day: a wrong move is undone, the winning line solves it
     else {
       await game.locator(`[data-cell="${m.from}"]`).click();
       await game.locator(`[data-cell="${m.to}"]`).click();
-      if (m.promo) await game.getByRole('button', { name: { q: 'queen', r: 'rook', b: 'bishop', n: 'knight' }[m.promo] }).click();
+      if (m.promo) await game.getByRole('button', { name: { q: 'queen', r: 'rook', b: 'bishop', n: 'knight' }[m.promo], exact: true }).click();
     }
   };
   if (plan.bad) {

@@ -215,7 +215,7 @@ mod tests {
     }
 
     fn e(id: &str, cat: Category, ts: i64) -> Entry {
-        Entry { id: id.into(), category: cat, title: id.into(), tags: vec![], ts, rating: Some(1), minutes: Some(30) }
+        Entry { id: id.into(), category: cat, title: id.into(), tags: vec![], ts, rating: Some(1), skip_rating: false, minutes: Some(30) }
     }
 
     #[test]

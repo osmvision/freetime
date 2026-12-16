@@ -188,6 +188,7 @@ pub fn finish(bank: &[Question], day: NaiveDate, answers: &[usize], log: &mut Qu
         tags: vec!["quiz".to_string()],
         ts: now(),
         rating: None,
+        skip_rating: false,
         minutes: Some(3),
     });
     Ok(result)

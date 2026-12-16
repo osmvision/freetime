@@ -123,6 +123,7 @@ pub fn show_history(limit: usize) -> Result<()> {
             Some(1) => "👍",
             Some(-1) => "👎",
             Some(_) => "· ",
+            None if e.skip_rating => "· ",
             None => "? ",
         };
         println!("  {rating} {}  {} {}", style(when).dim(), e.category.icon(), e.title);

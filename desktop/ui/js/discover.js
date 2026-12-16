@@ -822,6 +822,8 @@ function renderRate() {
     els.rate.replaceChildren();
     return;
   }
+  // After "I'm done", Skip leaves the pick done, just not rated (null). An older pick may never have
+  // been done: 0 keeps it out of the ticket book.
   const answer = async (rating) => {
     try {
       state.pending = await api.rate(p.id, p.ts, rating);
@@ -851,7 +853,7 @@ function renderRate() {
         { class: 'strip-actions' },
         btn({ label: 'Loved it', icon: 'thumbs-up', small: true, onclick: () => answer(1) }),
         btn({ label: 'Not for me', icon: 'thumbs-down', small: true, onclick: () => answer(-1) }),
-        btn({ label: 'Skip', kind: 'quiet', small: true, onclick: () => answer(0) }),
+        btn({ label: 'Skip', kind: 'quiet', small: true, onclick: () => answer(p === n ? null : 0) }),
       ),
     ),
   );
