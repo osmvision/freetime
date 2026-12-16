@@ -187,7 +187,8 @@ test('torpedoes: fleets are checked, shots are resolved against the secret fleet
 function selfPlay(game, levels) {
   let s = newGame(game, Math.round(Math.random()));
   const secrets = [null, null];
-  for (let i = 0; i < 400 && s.winner === null; i++) {
+  // Two strong draughts players can go past 350 moves before the 50-move draw. This limit only stops an endless game.
+  for (let i = 0; i < 2000 && s.winner === null; i++) {
     const p = s.turn;
     const m = computerMove(s, p, levels[p]);
     assert.ok(m, `${game}: the computer found no move`);

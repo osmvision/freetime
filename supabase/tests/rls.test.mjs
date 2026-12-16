@@ -2269,8 +2269,8 @@ test('tower duels: a tampered, too long, unsorted or late run is refused, and pl
     await tower(BOB, { action: 'open', duel: sent.id, rules: RULES_VERSION });
 
     const good = towerRound(sent.seed, 4);
-    // A first ticket dropped at its very edge misses: the round ends there.
-    const missed = Array.from({ length: 40 }, (_, i) => 18 + i).find((t) => simulate(sent.seed, [t]).ended === 'miss');
+    // A first ticket dropped at its very edge misses: the round ends there. Some seeds only miss on the far side.
+    const missed = Array.from({ length: 160 }, (_, i) => 18 + i).find((t) => simulate(sent.seed, [t]).ended === 'miss');
     assert.ok(missed, 'a drop at the edge misses');
     for (const bad of [
       null, 'abc', { 0: 18 }, [1.5], ['18'], [null], [-1], [3600], [1e99], [20, 20], [...good].reverse(),
