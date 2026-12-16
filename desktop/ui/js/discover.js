@@ -1486,7 +1486,8 @@ async function surprise() {
   renderLoading();
   try {
     const started = performance.now();
-    const s = await api.surprise([...state.hidden]);
+    const { party, mates } = partyForRequest();
+    const s = await api.surprise(state.req, [...state.hidden], party, mates);
     await wait(Math.max(0, 350 - (performance.now() - started)));
     state.lead = state.shownLead = null;
     if (!s.pick) {

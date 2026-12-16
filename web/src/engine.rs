@@ -389,7 +389,7 @@ pub fn invoke(call: Call, token: Option<&str>) -> Result<Value> {
         bail!("Invalid browser history or activity duration");
     }
     let mut patch = json!({});
-    if let ("suggest", Some(token)) = (cmd.as_str(), token) {
+    if let ("suggest" | "surprise", Some(token)) = (cmd.as_str(), token) {
         add_online_party(&mut state, &mut args, token)?;
     }
     let now = Local::now();
@@ -1221,6 +1221,49 @@ mod tests {
         )
         .is_err());
     }
+    #[test]
+    fn a_surprise_respects_the_free_time_company_outside_budget_and_mood() {
+        let energy = |v: &Value| ["low", "medium", "high"].iter().position(|e| v == e).unwrap();
+        for (minutes, mood, with_friends, can_go_out, budget, categories) in [
+            (20, "low", false, false, "free", json!(["chill", "learn"])),
+            (45, "high", false, true, "free", json!(["sport"])),
+            (180, "medium", true, true, "cheap", json!(["sport", "chill", "create", "social"])),
+        ] {
+            let req = json!({
+                "minutes": minutes, "energy": mood, "with_friends": with_friends,
+                "can_go_out": can_go_out, "budget": budget, "categories": categories
+            });
+            // Random, so drawn many times.
+            for _ in 0..40 {
+                let drawn = call("surprise", json!({ "req": req }), json!({})).unwrap()["value"].clone();
+                for card in std::iter::once(&drawn["pick"]).chain(drawn["alternatives"].as_array().unwrap()) {
+                    assert!(categories.as_array().unwrap().contains(&card["category"]), "{card}");
+                    assert!(card["min_minutes"].as_u64().unwrap() <= minutes * 2, "{card}");
+                    assert!(can_go_out || card["outdoor"] == false, "{card}");
+                    assert!(card["cost"] == "free" || card["cost"] == budget, "{card}");
+                    assert!(with_friends || card["social"] != "group", "{card}");
+                    assert!(energy(&card["energy"]) <= energy(&req["energy"]) + 1, "{card}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_surprise_without_a_request_still_draws_and_a_broken_one_says_so() {
+        // Pages from before 0.7 send the saved choices, with the friends you were with, or nothing at all.
+        let saved = json!({
+            "minutes": 30, "energy": "low", "with_friends": false, "can_go_out": false,
+            "budget": "free", "categories": ["chill"], "party": ["Ana"]
+        });
+        for args in [json!({}), json!({ "req": null, "exclude": [] }), json!({ "req": saved })] {
+            assert!(call("surprise", args, json!({})).unwrap()["value"]["pick"]["title"].is_string());
+        }
+        assert!(call("surprise", json!({ "req": { "minutes": 30 } }), json!({})).is_err());
+        // Nothing fits: no pick, not an error.
+        let none = json!({ "minutes": 30, "energy": "low", "with_friends": false, "can_go_out": false, "budget": "free", "categories": [] });
+        assert!(call("surprise", json!({ "req": none }), json!({})).unwrap()["value"]["pick"].is_null());
+    }
+
     #[test]
     fn friend_codes_remain_compatible_with_the_desktop_format() {
         let mine = call(
