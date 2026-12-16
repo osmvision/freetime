@@ -150,6 +150,22 @@ pub fn invoke(
             client.drop_duel(&session, &text("id")?)?;
             Value::Null
         }
+        "tower_duels" => json!(client.tower_duels(&session)?),
+        "start_tower_round" => json!(client.start_tower_round(&session, arg(args, "rules")?)?),
+        "create_tower_duel" => json!(client.create_tower_duel(
+            &session,
+            &text("opponent")?,
+            &arg::<Vec<u32>>(args, "presses")?,
+            arg(args, "seed")?,
+            arg(args, "rules")?,
+        )?),
+        "open_tower_duel" => json!(client.open_tower_duel(&session, &text("id")?, arg(args, "rules")?)?),
+        "play_tower_duel" => json!(client.play_tower_duel(&session, &text("id")?, &arg::<Vec<u32>>(args, "presses")?)?),
+        "drop_tower_duel" => {
+            client.drop_tower_duel(&session, &text("id")?)?;
+            Value::Null
+        }
+        "tower_duel_runs" => json!(client.tower_duel_runs(&session, &text("id")?)?),
         "game_action" => client.game_action(&session, &arg::<Value>(args, "request")?)?,
         "my_matches" => client.my_matches(&session)?,
         "game_leaderboard" => client.game_leaderboard(&session, &text("game")?, &text("scope")?)?,

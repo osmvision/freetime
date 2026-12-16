@@ -85,6 +85,17 @@ export const api = {
   duelQuestions: (id, questions) => invoke('duel_questions', { id, questions }),
   playDuel: (id, questions, answers) => invoke('play_duel', { id, questions, answers }),
   dropDuel: (id) => invoke('drop_duel', { id }),
+  // Ticket Tower duels. `rules` is RULES_VERSION of tower/logic.js. `supported` is false while the
+  // server doesn't have them. To send one: startTowerRound, play its seed, then createTowerDuel within
+  // 15 minutes. To answer one: openTowerDuel (the seed, the ghost and the score to beat), then
+  // playTowerDuel within 10 minutes. The server replays the presses: no score is ever sent.
+  towerDuels: () => invoke('tower_duels'),
+  startTowerRound: (rules) => invoke('start_tower_round', { rules }),
+  createTowerDuel: (opponent, presses, seed, rules) => invoke('create_tower_duel', { opponent, presses, seed, rules }),
+  openTowerDuel: (id, rules) => invoke('open_tower_duel', { id, rules }),
+  playTowerDuel: (id, presses) => invoke('play_tower_duel', { id, presses }),
+  dropTowerDuel: (id) => invoke('drop_tower_duel', { id }),
+  towerDuelRuns: (id) => invoke('tower_duel_runs', { id }),
   // Two-player games with friends (moves are checked on the server).
   gameAction: (request) => invoke('game_action', { request }),
   myMatches: () => invoke('my_matches'),

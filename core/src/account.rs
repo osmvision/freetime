@@ -223,6 +223,31 @@ struct UserResp {
     email: Option<String>,
 }
 
+/// A request the project answered with an error. Reads like any other error; `reason` is the
+/// server's own code ("PGRST202", "23505"...), when it gave one.
+#[derive(Debug)]
+struct Refused {
+    message: String,
+    http: u16,
+    reason: String,
+}
+
+impl std::fmt::Display for Refused {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for Refused {}
+
+/// Reads an error answer (PostgREST, Auth and the Edge Functions each name the message their way).
+fn refused(http: u16, body: &str) -> Refused {
+    let detail: Value = serde_json::from_str(body).unwrap_or(Value::Null);
+    let text = |k: &str| detail.get(k).and_then(Value::as_str);
+    let message = ["msg", "message", "error_description", "error"].iter().find_map(|k| text(k)).unwrap_or("request refused");
+    Refused { message: format!("{message} (HTTP {http})"), http, reason: text("code").unwrap_or_default().to_string() }
+}
+
 impl Client {
     /// Validates a browser access token with Auth. This never reads or writes a
     /// desktop session, and derives the account id from the verified user.
@@ -270,12 +295,7 @@ impl Client {
         let code = resp.status().as_u16();
         let text = resp.body_mut().read_to_string().map_err(|e| anyhow!("unreadable response: {}", crate::net::error_kind(&e)))?;
         if code >= 400 {
-            let detail: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
-            let msg = ["msg", "message", "error_description", "error"]
-                .iter()
-                .find_map(|k| detail.get(*k).and_then(Value::as_str))
-                .unwrap_or("request refused");
-            return Err(anyhow!("{msg} (HTTP {code})"));
+            return Err(refused(code, &text).into());
         }
         if text.trim().is_empty() {
             Ok(Value::Null)
@@ -630,6 +650,60 @@ impl Client {
         ensure_uuid(duel)?;
         self.call("POST", "/rest/v1/rpc/drop_duel", Some(&s.access_token), Some(&json!({ "p_duel": duel })), None)?;
         Ok(())
+    }
+
+    // ---------------------------------------------------------------- tower duels
+
+    /// Your Ticket Tower duels. `supported` is false while the server doesn't have them yet.
+    pub fn tower_duels(&self, s: &Session) -> Result<TowerDuels> {
+        tower_duels_from(self.call("POST", "/rest/v1/rpc/my_tower_duels", Some(&s.access_token), Some(&json!({})), None))
+    }
+
+    /// Starts a round that can be sent to a friend: the server picks its seed. `rules` is the
+    /// RULES_VERSION of desktop/ui/js/tower/logic.js, here and below.
+    pub fn start_tower_round(&self, s: &Session, rules: u32) -> Result<TowerRound> {
+        self.tower_action(s, json!({ "action": "begin", "rules": rules }))
+    }
+
+    /// Sends the round you just played to a friend. The server replays it and computes the score.
+    pub fn create_tower_duel(&self, s: &Session, friend: &str, presses: &[u32], seed: u32, rules: u32) -> Result<TowerSent> {
+        ensure_uuid(friend)?;
+        self.tower_action(s, json!({ "action": "create", "opponent": friend, "seed": seed, "rules": rules, "presses": presses }))
+    }
+
+    /// Opens a duel you were sent: the run, the ghost and the score to beat. You then have 10 minutes.
+    pub fn open_tower_duel(&self, s: &Session, duel: &str, rules: u32) -> Result<TowerChallenge> {
+        ensure_uuid(duel)?;
+        self.tower_action(s, json!({ "action": "open", "duel": duel, "rules": rules }))
+    }
+
+    /// Plays your side of a duel you opened, once.
+    pub fn play_tower_duel(&self, s: &Session, duel: &str, presses: &[u32]) -> Result<TowerResult> {
+        ensure_uuid(duel)?;
+        self.tower_action(s, json!({ "action": "play", "duel": duel, "presses": presses }))
+    }
+
+    /// Declines a duel (you were challenged) or takes it back (you challenged), before it's opened.
+    pub fn drop_tower_duel(&self, s: &Session, duel: &str) -> Result<()> {
+        ensure_uuid(duel)?;
+        self.call("POST", "/rest/v1/rpc/drop_tower_duel", Some(&s.access_token), Some(&json!({ "p_duel": duel })), None)?;
+        Ok(())
+    }
+
+    /// Both rounds of a finished duel, to show the two towers; None until then.
+    pub fn tower_duel_runs(&self, s: &Session, duel: &str) -> Result<Option<TowerRuns>> {
+        ensure_uuid(duel)?;
+        let v = self.call("POST", "/rest/v1/rpc/tower_duel_runs", Some(&s.access_token), Some(&json!({ "p_duel": duel })), None)?;
+        serde_json::from_value(v).context("unexpected tower rounds")
+    }
+
+    /// The tower-duels Edge Function (supabase/functions/tower-duels/handler.js).
+    fn tower_action<T: serde::de::DeserializeOwned>(&self, s: &Session, request: Value) -> Result<T> {
+        if request.to_string().len() > 4000 {
+            bail!("that round is too big");
+        }
+        let v = self.call("POST", "/functions/v1/tower-duels", Some(&s.access_token), Some(&request), None).map_err(tower_error)?;
+        serde_json::from_value(v).context("unexpected answer about a tower duel")
     }
 
     // ---------------------------------------------------------------- turn-based games
@@ -1329,7 +1403,7 @@ pub struct MeetRow {
     pub request: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DuelPlayer {
     pub id: String,
     pub display_name: String,
@@ -1361,6 +1435,116 @@ pub struct DuelResult {
     pub key: Vec<usize>,
     pub other_score: Option<u8>,
     pub status: String,
+}
+
+/// Your Ticket Tower duels, or `supported: false` from a server without them.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TowerDuels {
+    pub supported: bool,
+    pub duels: Vec<TowerDuel>,
+}
+
+/// A Ticket Tower duel as you see it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TowerDuel {
+    pub id: String,
+    /// You sent it.
+    pub challenger: bool,
+    pub other: DuelPlayer,
+    /// "your_turn", "waiting", "done", "declined", "cancelled" or "expired".
+    pub state: String,
+    /// The version of the rules it was made with.
+    pub rules: u32,
+    /// The friend who was challenged opened it.
+    pub opened: bool,
+    /// Until when it can be played, while it's open.
+    pub play_before: Option<String>,
+    pub my_score: Option<u32>,
+    /// Only once both played.
+    pub their_score: Option<u32>,
+    /// All your finished tower duels with this person.
+    pub record: TowerRecord,
+    pub created_at: String,
+    pub finished_at: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TowerRecord {
+    pub wins: u32,
+    pub draws: u32,
+    pub losses: u32,
+}
+
+/// A round to play, with the seed the server picked.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TowerRound {
+    pub seed: u32,
+    pub rules: u32,
+}
+
+/// A duel sent, with the result the server computed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TowerSent {
+    pub id: String,
+    pub score: u32,
+    pub height: u32,
+    pub perfects: u32,
+}
+
+/// What you need to play a duel you were sent.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TowerChallenge {
+    pub seed: u32,
+    pub rules: u32,
+    /// The presses of your friend's round.
+    pub ghost: Vec<u32>,
+    pub score_to_beat: u32,
+    pub play_before: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TowerResult {
+    pub score: u32,
+    pub height: u32,
+    pub perfects: u32,
+    pub their_score: u32,
+    pub status: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TowerRun {
+    pub presses: Vec<u32>,
+    pub score: u32,
+    pub height: u32,
+    pub perfects: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TowerRuns {
+    pub seed: u32,
+    pub rules: u32,
+    pub mine: TowerRun,
+    pub theirs: TowerRun,
+}
+
+/// Reads the list of tower duels. Only the API's own "there is no such function (or table)" means
+/// that the server doesn't have them: anything else (offline, signed out, a bug) stays an error.
+fn tower_duels_from(answer: Result<Value>) -> Result<TowerDuels> {
+    match answer {
+        Ok(v) => Ok(TowerDuels { supported: true, duels: serde_json::from_value(v).context("unexpected list of tower duels")? }),
+        Err(e) => match e.downcast_ref::<Refused>() {
+            Some(r) if r.http == 404 && matches!(r.reason.as_str(), "PGRST202" | "PGRST205") => Ok(TowerDuels { supported: false, duels: Vec::new() }),
+            _ => Err(e),
+        },
+    }
+}
+
+/// The database can be ready a little before the Edge Function: say so, rather than "not found".
+fn tower_error(e: anyhow::Error) -> anyhow::Error {
+    match e.downcast_ref::<Refused>() {
+        Some(r) if r.http == 404 && r.reason == "NOT_FOUND" => anyhow!("Tower duels aren’t available yet. Try again later."),
+        _ => e,
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1570,5 +1754,76 @@ mod tests {
         let code = wait_for_code(&listener, Instant::now() + Duration::from_secs(10)).unwrap();
         t.join().unwrap();
         assert_eq!(code, "3f0c1a2b-1111-4222-8333-444455556666");
+    }
+
+    const TOWER_DUELS: &str = r#"[
+        {"id":"3f0c1a2b-1111-4222-8333-444455556666","challenger":false,"state":"your_turn","rules":1,"opened":false,
+         "other":{"id":"3f0c1a2b-1111-4222-8333-444455556667","display_name":"Sam","avatar_icon":2,"avatar_color":4},
+         "play_before":"2026-11-30T10:00:00+00:00","my_score":null,"their_score":null,
+         "record":{"wins":2,"draws":0,"losses":1},"created_at":"2026-11-23T10:00:00+00:00","finished_at":null},
+        {"id":"3f0c1a2b-1111-4222-8333-444455556668","challenger":true,"state":"done","rules":1,"opened":true,
+         "other":{"id":"3f0c1a2b-1111-4222-8333-444455556667","display_name":"Sam","avatar_icon":2,"avatar_color":4},
+         "play_before":null,"my_score":31,"their_score":28,
+         "record":{"wins":2,"draws":0,"losses":1},"created_at":"2026-11-22T10:00:00+00:00","finished_at":"2026-11-22T11:00:00+00:00"}
+    ]"#;
+
+    #[test]
+    fn reads_tower_duels() {
+        let list = tower_duels_from(Ok(serde_json::from_str(TOWER_DUELS).unwrap())).unwrap();
+        assert!(list.supported);
+        assert_eq!(list.duels.len(), 2);
+        assert_eq!((list.duels[0].state.as_str(), list.duels[0].their_score), ("your_turn", None));
+        assert_eq!((list.duels[1].my_score, list.duels[1].their_score), (Some(31), Some(28)));
+        assert_eq!(list.duels[1].record, TowerRecord { wins: 2, draws: 0, losses: 1 });
+        assert_eq!(tower_duels_from(Ok(json!([]))).unwrap(), TowerDuels { supported: true, duels: vec![] });
+        assert!(tower_duels_from(Ok(json!({ "surprise": 1 }))).is_err());
+    }
+
+    #[test]
+    fn reads_a_tower_challenge_and_both_rounds() {
+        let open: TowerChallenge = serde_json::from_value(json!({
+            "seed": 4294967295u32, "rules": 1, "ghost": [40, 95], "score_to_beat": 31, "play_before": "2026-11-23T10:10:00+00:00"
+        }))
+        .unwrap();
+        assert_eq!((open.seed, open.ghost.as_slice()), (u32::MAX, [40, 95].as_slice()));
+        let runs: Option<TowerRuns> = serde_json::from_value(json!({
+            "seed": 7, "rules": 1,
+            "mine": { "presses": [40], "score": 1, "height": 1, "perfects": 0 },
+            "theirs": { "presses": [], "score": 0, "height": 0, "perfects": 0 }
+        }))
+        .unwrap();
+        assert_eq!(runs.unwrap().mine.presses, [40]);
+        assert_eq!(serde_json::from_value::<Option<TowerRuns>>(Value::Null).unwrap(), None);
+    }
+
+    #[test]
+    fn tower_duels_are_unsupported_only_when_the_server_says_they_do_not_exist() {
+        let answer = |http, body: &str| tower_duels_from(Err(refused(http, body).into()));
+        let missing = r#"{"code":"PGRST202","details":"Searched for the function public.my_tower_duels without parameters","hint":null,"message":"Could not find the function public.my_tower_duels without parameters in the schema cache"}"#;
+        assert_eq!(answer(404, missing).unwrap(), TowerDuels { supported: false, duels: vec![] });
+        let no_table = r#"{"code":"PGRST205","message":"Could not find the table 'public.tower_duels' in the schema cache"}"#;
+        assert!(!answer(404, no_table).unwrap().supported);
+        for (http, body) in [
+            (401, r#"{"code":"PGRST301","message":"JWT expired"}"#),
+            (403, r#"{"code":"42501","message":"permission denied for function my_tower_duels"}"#),
+            (404, r#"{"code":"P0002","message":"no such duel"}"#),
+            (404, "<html>not found</html>"),
+            (500, r#"{"code":"PGRST202","message":"?"}"#),
+            (503, r#"{"code":"PGRST002","message":"Could not query the database for the schema cache. Retrying."}"#),
+        ] {
+            assert!(answer(http, body).is_err(), "{http} {body}");
+        }
+        assert!(tower_duels_from(Err(anyhow!("network error: host not found"))).is_err());
+    }
+
+    #[test]
+    fn tower_errors_read_well() {
+        let say = |http, body: &str| tower_error(refused(http, body).into()).to_string();
+        assert!(say(404, r#"{"code":"NOT_FOUND","message":"Requested function was not found"}"#).contains("aren’t available yet"));
+        assert_eq!(say(426, r#"{"error":"update","message":"Update freetime to play this."}"#), "Update freetime to play this. (HTTP 426)");
+        assert_eq!(say(404, r#"{"error":"not_found","message":"no such duel"}"#), "no such duel (HTTP 404)");
+        // The same texts as before for everyone else.
+        assert_eq!(refused(400, r#"{"msg":"bad code"}"#).to_string(), "bad code (HTTP 400)");
+        assert_eq!(refused(502, "oops").to_string(), "request refused (HTTP 502)");
     }
 }

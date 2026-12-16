@@ -1362,6 +1362,25 @@ export const exact = {
   'A surprise': 'Une surprise',
   // The highway code gift.
   'A highway code book': 'Un livre du code de la route',
+  // Ticket Tower duels: what the server answers.
+  'Update freetime to play this.': 'Mets freetime à jour pour y jouer.',
+  'Tower duels aren’t available yet. Try again later.': 'Les duels de tours ne sont pas encore disponibles. Réessaie plus tard.',
+  'Duels don’t know this version of the game yet. Try again later.': 'Les duels ne connaissent pas encore cette version du jeu. Réessaie plus tard.',
+  'This duel was made with other rules and can’t be played any more.': 'Ce duel a été créé avec d’autres règles : on ne peut plus y jouer.',
+  "this duel was made with other rules and can't be played any more": 'ce duel a été créé avec d’autres règles : on ne peut plus y jouer',
+  'That round can’t be replayed, so it doesn’t count.': 'Cette manche ne peut pas être rejouée, elle ne compte donc pas.',
+  'a duel starts from your latest duel round: play a new one': 'un duel part de ta dernière manche de duel : joues-en une nouvelle',
+  'this round is too old to send: play a new one': 'cette manche est trop ancienne pour être envoyée : joues-en une nouvelle',
+  "that's 30 duel rounds in a day: come back tomorrow": 'ça fait 30 manches de duel en une journée : reviens demain',
+  'you already have a tower duel going with this friend': 'tu as déjà un duel de tours en cours avec cette personne',
+  'you have 5 tower duels waiting already: let your friends play first': 'tu as déjà 5 duels de tours en attente : laisse tes amis jouer d’abord',
+  'open this duel before playing it': 'ouvre ce duel avant de le jouer',
+  'you already played this duel': 'tu as déjà joué ce duel',
+  'this duel is over': 'ce duel est terminé',
+  "this duel can't be dropped any more": 'ce duel ne peut plus être annulé',
+  'no such duel': 'ce duel n’existe pas',
+  'you can only challenge your friends': 'tu ne peux défier que tes amis',
+  'you can only play with your friends': 'tu ne peux jouer qu’avec tes amis',
 };
 
 export const patterns = [

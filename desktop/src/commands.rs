@@ -1379,6 +1379,10 @@ fn on_live_event(app: &AppHandle, event: realtime::Event) {
                 let _ = app.emit("game-ranking-changed", "quiz-duel");
             }
         }
+        // No notification yet: it comes with the duel screens.
+        realtime::Event::TowerDuel { .. } => {
+            let _ = app.emit("tower-duels-changed", ());
+        }
         realtime::Event::Match { id, game, player_a, player_b, turn, status, b_moved, inserted } => {
             // A friend started a game with you, or played: your turn.
             let mine = if player_a == me { Some(0) } else if player_b == me { Some(1) } else { None };
@@ -1423,6 +1427,7 @@ pub fn watch_live(app: AppHandle) {
         let stop = std::sync::atomic::AtomicBool::new(false);
         let for_token = app.clone();
         let for_events = app.clone();
+        let for_towers = app.clone();
         realtime::run(
             move || {
                 let state = for_token.state::<AppState>();
@@ -1431,6 +1436,11 @@ pub fn watch_live(app: AppHandle) {
                     return None;
                 }
                 live_session(&state).ok().map(|s| s.access_token)
+            },
+            move || {
+                let state = for_towers.state::<AppState>();
+                let list = live_session(&state).and_then(|s| Client::new().and_then(|c| c.tower_duels(&s)).map_err(err));
+                list.is_ok_and(|l| l.supported)
             },
             move |e| on_live_event(&for_events, e),
             &stop,

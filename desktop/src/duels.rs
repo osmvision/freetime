@@ -4,7 +4,7 @@
 
 use crate::commands::{err, live_session, AppState};
 use freetime_core::{
-    account::{Client, Duel, DuelResult, MeetRow},
+    account::{Client, Duel, DuelResult, MeetRow, TowerChallenge, TowerDuels, TowerResult, TowerRound, TowerRuns, TowerSent},
     duel, quiz,
 };
 use serde::Serialize;
@@ -67,6 +67,52 @@ pub fn play_duel(state: State<'_, AppState>, id: String, questions: Vec<String>,
 pub fn drop_duel(state: State<'_, AppState>, id: String) -> Res<()> {
     let s = live_session(&state)?;
     Client::new().map_err(err)?.drop_duel(&s, &id).map_err(err)
+}
+
+// ---------------------------------------------------------------- tower duels
+
+/// Your Ticket Tower duels; `supported: false` when the server doesn't have them yet.
+#[tauri::command(async)]
+pub fn tower_duels(state: State<'_, AppState>) -> Res<TowerDuels> {
+    let s = live_session(&state)?;
+    Client::new().map_err(err)?.tower_duels(&s).map_err(err)
+}
+
+/// Starts a round that can be sent to a friend (the server picks the seed).
+#[tauri::command(async)]
+pub fn start_tower_round(state: State<'_, AppState>, rules: u32) -> Res<TowerRound> {
+    let s = live_session(&state)?;
+    Client::new().map_err(err)?.start_tower_round(&s, rules).map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn create_tower_duel(state: State<'_, AppState>, opponent: String, presses: Vec<u32>, seed: u32, rules: u32) -> Res<TowerSent> {
+    let s = live_session(&state)?;
+    Client::new().map_err(err)?.create_tower_duel(&s, &opponent, &presses, seed, rules).map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn open_tower_duel(state: State<'_, AppState>, id: String, rules: u32) -> Res<TowerChallenge> {
+    let s = live_session(&state)?;
+    Client::new().map_err(err)?.open_tower_duel(&s, &id, rules).map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn play_tower_duel(state: State<'_, AppState>, id: String, presses: Vec<u32>) -> Res<TowerResult> {
+    let s = live_session(&state)?;
+    Client::new().map_err(err)?.play_tower_duel(&s, &id, &presses).map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn drop_tower_duel(state: State<'_, AppState>, id: String) -> Res<()> {
+    let s = live_session(&state)?;
+    Client::new().map_err(err)?.drop_tower_duel(&s, &id).map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn tower_duel_runs(state: State<'_, AppState>, id: String) -> Res<Option<TowerRuns>> {
+    let s = live_session(&state)?;
+    Client::new().map_err(err)?.tower_duel_runs(&s, &id).map_err(err)
 }
 
 // ---------------------------------------------------------------- turn-based games

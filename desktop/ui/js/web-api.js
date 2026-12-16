@@ -8,6 +8,7 @@ let memory = {};
 let auth;
 let ready;
 let channel;
+let towerChannel;
 let queue = Promise.resolve();
 let refreshGeneration = 0;
 let refreshTask;
@@ -60,7 +61,21 @@ async function initialize() {
   if (new URL(location.href).searchParams.has('code')) history.replaceState(null, '', '/');
 }
 
+/**
+ * Tower duels, on a channel of their own and only where the server has them: a channel that names a
+ * table the server doesn't have gets nothing at all, and messages must not depend on that.
+ */
+async function followTowerDuels(me, main) {
+  const { value } = await rpc('tower_duels', {}, undefined, false);
+  // Signed out, or connected again, in the meantime.
+  if (!value.supported || channel !== main) return;
+  towerChannel = auth.channel(`freetime-tower-${me}`)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'tower_duels' }, () => emit('tower-duels-changed', null))
+    .subscribe();
+}
+
 async function connectRealtime(session) {
+  if (towerChannel) { const old = towerChannel; towerChannel = null; await auth.removeChannel(old); }
   if (channel) { await auth.removeChannel(channel); channel = null; }
   emit('live-status', false);
   if (!session) return;
@@ -92,6 +107,7 @@ async function connectRealtime(session) {
       if (change.eventType === 'UPDATE' && change.new.status === 'done') emit('game-ranking-changed', change.new.game);
     })
     .subscribe((status) => emit('live-status', status === 'SUBSCRIBED'));
+  followTowerDuels(me, channel).catch(() => {}); // the list still refreshes when it's opened
 }
 
 async function session() {
