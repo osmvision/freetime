@@ -2,7 +2,7 @@
 //! of the day and the weekly challenge. Everything is computed from the history on this PC:
 //! nothing here touches the network.
 
-use crate::history::{Entry, History};
+use crate::history::{Entry, History, Imprint};
 use crate::model::{Category, Suggestion};
 use chrono::{DateTime, Datelike, Local, NaiveDate, TimeZone};
 use serde::Serialize;
@@ -43,6 +43,8 @@ pub struct Stamp {
     /// When it was first done (unix seconds), or None while it's still to collect.
     pub first: Option<i64>,
     pub times: u32,
+    /// The first mark stamped by hand, or None for the normal printed stamp.
+    pub imprint: Option<Imprint>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -185,6 +187,16 @@ pub fn book(history: &History, catalog: &[Suggestion], now: DateTime<Local>) -> 
         s.0 = s.0.min(e.ts);
         s.1 += 1;
     }
+    // The oldest mark made by hand: doing the idea again never changes it.
+    let mut marks: HashMap<&str, (i64, Imprint)> = HashMap::new();
+    for e in &did {
+        if let Some(i) = e.imprint {
+            let m = marks.entry(e.id.as_str()).or_insert((e.ts, i));
+            if e.ts < m.0 {
+                *m = (e.ts, i);
+            }
+        }
+    }
 
     let mut shelves: Vec<Shelf> = Category::ALL
         .iter()
@@ -194,7 +206,13 @@ pub fn book(history: &History, catalog: &[Suggestion], now: DateTime<Local>) -> 
                 .filter(|s| s.category == c && s.id.starts_with("idea:"))
                 .map(|s| {
                     let hit = seen.get(s.id.as_str());
-                    Stamp { id: s.id.clone(), title: s.title.clone(), first: hit.map(|h| h.0), times: hit.map_or(0, |h| h.1) }
+                    Stamp {
+                        id: s.id.clone(),
+                        title: s.title.clone(),
+                        first: hit.map(|h| h.0),
+                        times: hit.map_or(0, |h| h.1),
+                        imprint: marks.get(s.id.as_str()).map(|m| m.1),
+                    }
                 })
                 .collect();
             if tickets.is_empty() {
@@ -253,13 +271,75 @@ pub fn book(history: &History, catalog: &[Suggestion], now: DateTime<Local>) -> 
     }
 }
 
+// ---------------------------------------------------------------- stamping by hand
+
+/// What one stamped pick brought to the book.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct News {
+    /// The first time this idea is done.
+    pub first: bool,
+    pub badges: Vec<NewBadge>,
+    /// Kinds whose set is now complete.
+    pub sets: Vec<NewSet>,
+    /// This week's challenge, when this pick completed it.
+    pub challenge: Option<&'static str>,
+    pub stamped: usize,
+    pub total: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct NewBadge {
+    pub id: &'static str,
+    pub icon: &'static str,
+    pub title: &'static str,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct NewSet {
+    pub category: Category,
+    pub label: &'static str,
+}
+
+/// Stamps a pick by hand and says what it brought. Returns None when the pick isn't in the history.
+/// A pick already stamped keeps its first mark and brings nothing new.
+///
+/// A pick counts from Start, so the book is the same just before and just after the stamp: what it
+/// brought is the difference with a book where this pick never happened.
+pub fn stamp(history: &mut History, catalog: &[Suggestion], id: &str, ts: i64, imprint: Imprint, now: DateTime<Local>) -> Option<News> {
+    let i = history.entries.iter().position(|e| e.id == id && e.ts == ts)?;
+    let fresh = history.entries[i].stamp(imprint);
+    let with = book(history, catalog, now);
+    let mut news = News { first: false, badges: Vec::new(), sets: Vec::new(), challenge: None, stamped: with.stamped, total: with.total };
+    if !fresh {
+        return Some(news);
+    }
+
+    let entry = history.entries.remove(i);
+    let without = book(history, catalog, now);
+    news.first = !history.entries.iter().any(|e| e.id == id && done(e));
+    history.entries.insert(i, entry);
+
+    let had_badge = |id: &str| without.badges.iter().any(|b| b.id == id && b.earned);
+    news.badges = with.badges.iter().filter(|b| b.earned && !had_badge(b.id)).map(|b| NewBadge { id: b.id, icon: b.icon, title: b.title }).collect();
+    let full = |s: &Shelf| s.stamped == s.total;
+    let had_set = |c: Category| without.shelves.iter().any(|s| s.category == c && full(s));
+    news.sets = with
+        .shelves
+        .iter()
+        .filter(|s| full(s) && !had_set(s.category))
+        .map(|s| NewSet { category: s.category, label: s.category.label() })
+        .collect();
+    news.challenge = (with.challenge.done && !without.challenge.done).then_some(with.challenge.title);
+    Some(news)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::catalog;
 
     fn entry(id: &str, cat: Category, ts: i64, rating: Option<i8>) -> Entry {
-        Entry { id: id.into(), category: cat, title: id.into(), tags: vec![], ts, rating, skip_rating: false, minutes: Some(30) }
+        Entry { id: id.into(), category: cat, title: id.into(), tags: vec![], ts, rating, skip_rating: false, minutes: Some(30), imprint: None }
     }
 
     fn at(y: i32, m: u32, d: u32, h: u32) -> DateTime<Local> {
@@ -369,5 +449,104 @@ mod tests {
         let b = book(&History { entries: vec![], ..Default::default() }, &catalog::load(), at(2026, 1, 5, 9));
         assert!(b.badges.iter().all(|x| !x.earned && x.target > 0 && !x.how.is_empty()));
         assert_eq!(b.stamped, 0);
+    }
+
+    const MARK: Imprint = Imprint { x: 0.4, y: 0.6, tilt: 8.0, ink: 0.7 };
+
+    fn ticket(b: &Book, id: &str) -> Stamp {
+        b.shelves.iter().flat_map(|s| &s.tickets).find(|t| t.id == id).unwrap().clone()
+    }
+
+    #[test]
+    fn the_book_keeps_the_first_mark_made_by_hand() {
+        let cat = catalog::load();
+        let now = at(2026, 11, 19, 20);
+        let t = now.timestamp();
+        let run = |ago: i64| entry("idea:run-5k", Category::Sport, t - ago, None);
+        let mut h = History { entries: vec![run(900), run(600), run(300)], ..Default::default() };
+        assert_eq!(ticket(&book(&h, &cat, now), "idea:run-5k").imprint, None);
+
+        // The oldest pick was never stamped: the mark comes from the first one that was.
+        let n = stamp(&mut h, &cat, "idea:run-5k", t - 600, MARK, now).unwrap();
+        assert!(!n.first, "already done 900 s ago");
+        stamp(&mut h, &cat, "idea:run-5k", t - 300, Imprint::default(), now).unwrap();
+        let k = ticket(&book(&h, &cat, now), "idea:run-5k");
+        assert_eq!((k.imprint, k.times, k.first), (Some(MARK), 3, Some(t - 900)));
+        assert_eq!(ticket(&book(&h, &cat, now), "idea:hike").imprint, None);
+    }
+
+    #[test]
+    fn skip_after_a_stamp_keeps_the_ticket() {
+        let cat = catalog::load();
+        let now = at(2026, 11, 19, 20);
+        let t = now.timestamp();
+        let mut h = History { entries: vec![entry("idea:run-5k", Category::Sport, t, Some(0))], ..Default::default() };
+        assert_eq!(book(&h, &cat, now).stamped, 0);
+        let n = stamp(&mut h, &cat, "idea:run-5k", t, MARK, now).unwrap();
+        assert!(n.first && n.stamped == 1, "stamped after \"didn't do it\"");
+        h.entries[0].rate(Some(0));
+        assert_eq!(book(&h, &cat, now).stamped, 1);
+    }
+
+    #[test]
+    fn the_first_stamp_brings_a_badge_once() {
+        let cat = catalog::load();
+        let now = at(2026, 11, 19, 20);
+        let t = now.timestamp();
+        let mut h = History { entries: vec![entry("idea:run-5k", Category::Sport, t, None)], ..Default::default() };
+        let n = stamp(&mut h, &cat, "idea:run-5k", t, MARK, now).unwrap();
+        assert!(n.first && n.sets.is_empty());
+        assert_eq!(n.badges, [NewBadge { id: "first", icon: "ticket", title: "First ticket" }]);
+        assert_eq!((n.stamped, n.total), (1, book(&h, &cat, now).total));
+
+        let again = stamp(&mut h, &cat, "idea:run-5k", t, Imprint::default(), now).unwrap();
+        assert_eq!(again, News { first: false, badges: vec![], sets: vec![], challenge: None, ..n });
+        assert_eq!(h.entries[0].imprint, Some(MARK), "the first mark stays");
+        assert!(stamp(&mut h, &cat, "idea:run-5k", t + 1, MARK, now).is_none(), "no such pick");
+    }
+
+    #[test]
+    fn the_last_ticket_completes_its_set() {
+        let cat = catalog::load();
+        let now = at(2026, 11, 19, 20);
+        let t = now.timestamp();
+        let smallest = book(&History::default(), &cat, now).shelves.into_iter().min_by_key(|s| s.total).unwrap();
+        let entries: Vec<Entry> = smallest.tickets.iter().enumerate().map(|(i, k)| entry(&k.id, smallest.category, t + i as i64, None)).collect();
+        let order: Vec<String> = entries.iter().map(|e| e.id.clone()).collect();
+        let last = entries.last().unwrap().clone();
+        let mut h = History { entries, ..Default::default() };
+        let n = stamp(&mut h, &cat, &last.id, last.ts, MARK, now).unwrap();
+        assert_eq!(n.sets, [NewSet { category: smallest.category, label: smallest.category.label() }]);
+        assert!(n.badges.iter().any(|b| b.id == "full-set") && !n.badges.iter().any(|b| b.id == "first"));
+        assert_eq!(n.stamped, smallest.total);
+        assert_eq!(h.entries.iter().map(|e| e.id.clone()).collect::<Vec<_>>(), order, "history keeps its order");
+    }
+
+    #[test]
+    fn the_pick_that_completes_the_weekly_challenge_says_so() {
+        let cat = catalog::load();
+        // A week whose challenge is "Move twice".
+        let now = (0..200).map(|w| at(2026, 1, 7, 12) + chrono::Duration::weeks(w)).find(|d| challenge(&History::default(), &cat, *d).id == "sport-2").unwrap();
+        let t = now.timestamp();
+        let mut h = History { entries: vec![entry("idea:run-5k", Category::Sport, t - 60, None)], ..Default::default() };
+        assert_eq!(stamp(&mut h, &cat, "idea:run-5k", t - 60, MARK, now).unwrap().challenge, None, "one of two");
+        h.entries.push(entry("idea:hike", Category::Sport, t, None));
+        assert_eq!(stamp(&mut h, &cat, "idea:hike", t, MARK, now).unwrap().challenge, Some("Move twice"));
+        h.entries.push(entry("idea:hike", Category::Sport, t + 60, None));
+        assert_eq!(stamp(&mut h, &cat, "idea:hike", t + 60, MARK, now).unwrap().challenge, None, "already complete");
+    }
+
+    #[test]
+    fn a_pick_without_a_ticket_can_be_stamped() {
+        let cat = catalog::load();
+        let now = at(2026, 11, 19, 20);
+        let t = now.timestamp();
+        for (id, kind) in [("steam:620", Category::Game), ("youtube:abc", Category::Video), ("mine:1", Category::Create)] {
+            let mut h = History { entries: vec![entry(id, kind, t, None)], ..Default::default() };
+            let n = stamp(&mut h, &cat, id, t, MARK, now).unwrap();
+            assert!(n.first && n.sets.is_empty() && n.stamped == 0 && n.total > 0, "{id}");
+            assert!(n.badges.iter().any(|b| b.id == "first"), "{id}: it still counts as a pick");
+            assert_eq!(h.entries[0].imprint, Some(MARK));
+        }
     }
 }

@@ -12,6 +12,8 @@ import { updatesBody } from './updates.js';
 import { supportBody } from './support.js';
 import { TEXT_SIZES, THEMES, availableTextSizes, displayState, onDisplayChange, setHighContrast, setTextSize, setTheme } from './display.js';
 import { applyExtra, localExtra } from './shortcuts.js';
+import { quickStamp, setQuickStamp } from './imprint.js';
+import { setSound, sound, soundOn } from './play/sound.js';
 
 const INTEREST_IDEAS = [
   'speedrunning',
@@ -94,6 +96,7 @@ function draw(root, ctx, s) {
         'div',
         { class: 'settings' },
         displaySection(),
+        soundSection(),
         locationSection(s, ctx, root, (box) => (cityBox = box)),
         interestsSection(form),
         myIdeasSection(ctx),
@@ -169,6 +172,46 @@ function displaySection() {
     h('div', { class: 'mode-choices', role: 'group', 'aria-label': 'Theme' }, themes),
     contrastBtn,
     h('span', { class: 'hint' }, 'High contrast uses pure black and white with solid outlines, by day or by night.'),
+  );
+}
+
+/** Sounds and "Quick stamp": applied at once and kept on this device, like the display. */
+function soundSection() {
+  const toggle = (id, iconName, label, hint, isOn, set) => {
+    const state = h('span', { class: 'switch-state' });
+    const show = () => {
+      b.setAttribute('aria-checked', String(isOn()));
+      state.textContent = isOn() ? 'On' : 'Off';
+    };
+    const b = h(
+      'button',
+      {
+        type: 'button',
+        class: 'mode-choice switch',
+        role: 'switch',
+        'aria-describedby': id,
+        onclick: () => {
+          set(!isOn());
+          show();
+        },
+      },
+      icon(iconName),
+      h('span', { class: 'switch-label' }, label),
+      state,
+    );
+    show();
+    return [b, h('span', { class: 'hint', id }, hint)];
+  };
+  return section(
+    'volume-2',
+    'Sound and stamp',
+    null,
+    null,
+    toggle('sounds-hint', 'volume-2', 'Sounds', 'For the board games, your stamps and the main buttons.', soundOn, (on) => {
+      setSound(on);
+      sound('tap'); // heard only when switched on
+    }),
+    toggle('quick-stamp-hint', 'stamp', 'Quick stamp', 'The stamp lands by itself in a good spot: no aiming.', quickStamp, setQuickStamp),
   );
 }
 

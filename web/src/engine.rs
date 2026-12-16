@@ -552,6 +552,14 @@ pub fn invoke(call: Call, token: Option<&str>) -> Result<Value> {
             patch["history"] = json!(state.history);
             pending(&state)
         }
+        "stamp_pick" => {
+            let id: String = arg(&args, "id")?;
+            let ts: i64 = arg(&args, "ts")?;
+            let imprint: history::Imprint = arg(&args, "imprint")?;
+            let news = book::stamp(&mut state.history, &catalog::load(), &id, ts, imprint, now).context("Pick not found")?;
+            patch["history"] = json!(state.history);
+            json!(news)
+        }
         "get_history" => history_view(&state),
         "get_book" | "get_today" => book_view(&mut state),
         "game_idea" => {
@@ -1164,6 +1172,30 @@ mod tests {
         .unwrap();
         assert_eq!(done["patch"]["history"], again["patch"]["history"]);
         assert_eq!(done["value"], again["value"]);
+    }
+    #[test]
+    fn a_stamp_is_kept_in_the_browser_history_and_shown_in_the_book() {
+        let daily = call("get_today", json!({}), json!({})).unwrap();
+        let picked = call("pick", json!({ "id": daily["value"]["daily"]["id"] }), json!({})).unwrap();
+        let e = picked["patch"]["history"]["entries"][0].clone();
+        assert!(e.get("imprint").is_none());
+        let args = json!({ "id": e["id"], "ts": e["ts"], "imprint": { "x": 0.3, "y": 2, "tilt": -5, "ink": null } });
+        let mark = json!({ "x": 0.3, "y": 0.76, "tilt": -5.0, "ink": 0.85 });
+        let done = call("stamp_pick", args.clone(), picked["patch"].clone()).unwrap();
+        assert_eq!(done["patch"]["history"]["entries"][0]["imprint"], mark);
+        assert_eq!(done["value"]["first"], true);
+        assert_eq!(done["value"]["stamped"], 1);
+        assert!(done["value"]["badges"].as_array().unwrap().contains(&json!({ "id": "first", "icon": "ticket", "title": "First ticket" })));
+
+        let state = json!({ "history": done["patch"]["history"] });
+        let book = call("get_book", json!({}), state.clone()).unwrap();
+        let tickets: Vec<_> = book["value"]["shelves"].as_array().unwrap().iter().flat_map(|s| s["tickets"].as_array().unwrap()).collect();
+        assert_eq!(tickets.iter().find(|t| t["id"] == e["id"]).unwrap()["imprint"], mark);
+        assert_eq!(tickets.iter().filter(|t| t["imprint"].is_null()).count(), tickets.len() - 1);
+
+        let again = call("stamp_pick", args, state).unwrap();
+        assert_eq!((&again["value"]["first"], &again["value"]["badges"]), (&json!(false), &json!([])));
+        assert!(call("stamp_pick", json!({ "id": "idea:none", "ts": 1, "imprint": {} }), json!({})).is_err());
     }
     #[test]
     fn rejects_desktop_commands_and_invalid_browser_state() {

@@ -190,6 +190,7 @@ pub fn finish(bank: &[Question], day: NaiveDate, answers: &[usize], log: &mut Qu
         rating: None,
         skip_rating: false,
         minutes: Some(3),
+        imprint: None,
     });
     Ok(result)
 }

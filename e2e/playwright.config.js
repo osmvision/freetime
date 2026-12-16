@@ -7,7 +7,8 @@
 
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = 4173;
+// Another port when several copies of the project are tested at the same time.
+const PORT = Number(process.env.FREETIME_E2E_PORT) || 4173;
 
 export default defineConfig({
   testDir: './tests',

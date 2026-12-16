@@ -28,6 +28,8 @@ export const api = {
   nearbyPlaces: (id) => invoke('nearby_places', { id }),
   open: (url) => invoke('open_link', { url }),
   rate: (id, ts, rating) => invoke('rate', { id, ts, rating }),
+  // "I'm done": keeps the mark of your stamp and returns what it brought (badges, full sets, challenge).
+  stampPick: (id, ts, imprint) => invoke('stamp_pick', { id, ts, imprint }),
   history: () => invoke('get_history'),
   settings: () => invoke('get_settings'),
   saveSettings: (input) => invoke('save_settings', { input }),

@@ -516,7 +516,7 @@ body:has(#view-discover:not([hidden]) .city-prompt:not(:empty)) .tag-city {
   font: 700 17px/1 var(--display);
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  transition: background 0.15s, color 0.15s, transform 0.12s var(--ease);
+  transition: background 0.15s, color 0.15s, translate 0.34s cubic-bezier(0.3, 2.4, 0.5, 1);
 }
 
 .btn .icon {
@@ -529,8 +529,28 @@ body:has(#view-discover:not([hidden]) .city-prompt:not(:empty)) .tag-city {
   color: var(--on-ink);
 }
 
-.btn:active {
-  transform: translateY(1px);
+/* Main buttons sink by 2 px and spring back: .pressed comes from main.js (mouse, touch, Enter, Space). */
+.btn.pressed:not(:disabled) {
+  translate: 0 2px;
+  transition: background 0.15s, color 0.15s, translate 0.06s ease-out;
+}
+
+/* The strip the button just left still belongs to it, so a press on its top edge is not lost. */
+.btn.pressed:not(:disabled)::after {
+  content: "";
+  position: absolute;
+  inset: -5px 0 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn.pressed:not(:disabled) {
+    translate: none;
+  }
+
+  /* nothing sinks, so there is no strip to cover (and no box to hold it) */
+  .btn.pressed:not(:disabled)::after {
+    content: none;
+  }
 }
 
 .btn.primary {
@@ -1041,6 +1061,28 @@ body:has(#view-discover:not([hidden]) .city-prompt:not(:empty)) .tag-city {
     top: auto;
     bottom: 150px;
     left: 50%;
+  }
+}
+
+/* Start punches the ticket, like a conductor. The stamp waits for "I'm done" (stamp.js). */
+.coupon-punch {
+  position: absolute;
+  top: 64px;
+  right: 22px;
+  z-index: 4;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--stock);
+  box-shadow: inset 0 2px 3px rgb(13 27 61 / 0.45);
+  pointer-events: none;
+  animation: punch 0.2s var(--ease) backwards;
+}
+
+@keyframes punch {
+  0% {
+    opacity: 0;
+    transform: scale(1.6);
   }
 }
 
@@ -4798,6 +4840,20 @@ body[data-view="messages"] .assistant-panel {
 
 .book-stamp .figures {
   font-size: 11px;
+  font-weight: 700;
+}
+
+/* your own mark, on the photo (base styles: .imprint) */
+.book-photo {
+  position: relative;
+}
+
+/* ...and its date, on a line of its own under the title */
+.book-date {
+  margin-top: -5px;
+  padding: 0 10px 9px;
+  color: var(--purple);
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -9718,3 +9774,689 @@ body[data-view="messages"] .assistant-panel {
     display: none;
   }
 }
+
+/* ================================================================ stamp it yourself (js/stamp.js) */
+
+/* ---- the mark (js/imprint.js), shared with the ticket book. Put it in a positioned box the size
+   of the photo. Everything scales with the mark's own width, so it looks the same at any size. The
+   colors are the same day and night: it is ink on a photo, not interface. */
+
+/* 0: just stamped, shining; 1: dry, with the paper's grain showing through. */
+@property --imprint-dry {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+.imprint,
+.stp-second {
+  --imprint-ink: #4b2e83;
+  --imprint-paper: #fbf9fe;
+  /* where the ink took: broad worn patches, then fine specks */
+  --imprint-patches: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='a' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.026 .042' numOctaves='5' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 5.5 0 0 0 -2.05'/%3E%3C/filter%3E%3Crect width='420' height='420' filter='url(%23a)'/%3E%3C/svg%3E");
+  --imprint-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='a' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.42' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 9 0 0 0 -2.9'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23a)'/%3E%3C/svg%3E");
+  /* light caught on the ripples of wet ink */
+  --imprint-glints: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='360'%3E%3Cfilter id='a' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.03 .06' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeSpecularLighting surfaceScale='6' specularConstant='.95' specularExponent='38' lighting-color='%23d9ccff'%3E%3CfeDistantLight azimuth='235' elevation='46'/%3E%3C/feSpecularLighting%3E%3C/filter%3E%3Crect width='360' height='360' filter='url(%23a)'/%3E%3C/svg%3E");
+}
+
+.imprint {
+  position: absolute;
+  top: var(--y, 52%);
+  left: var(--x, 56%);
+  z-index: 1;
+  width: 50%;
+  container-type: inline-size;
+  isolation: isolate;
+  transform: translate(-50%, -50%) rotate(var(--tilt, -11deg));
+  pointer-events: none;
+  /* how much ink stays in the thinnest places: dry stamps are patchy, soaked ones nearly solid */
+  --imprint-least: calc(0.16 + 0.78 * var(--ink, 0.85));
+  --imprint-floor: calc(1 - var(--imprint-dry) * (1 - var(--imprint-least)));
+}
+
+:root[data-contrast="high"] .imprint {
+  --imprint-least: 1;
+}
+
+.imprint-word {
+  position: relative;
+  display: block;
+  padding: 5.6cqi 0 4.2cqi;
+  color: var(--imprint-ink);
+  font: 800 20cqi/0.96 var(--display);
+  letter-spacing: 0.045em;
+  text-align: center;
+  text-indent: 0.045em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  /* each mark shows its own part of the pattern, set by where it landed */
+  mask-image: linear-gradient(rgb(0 0 0 / var(--imprint-floor)) 0 0), var(--imprint-patches), var(--imprint-grain);
+  mask-size: auto, 190cqi 190cqi, 90cqi 90cqi;
+  mask-position: 0 0, var(--x) var(--y), var(--y) var(--x);
+  mask-composite: add, intersect;
+}
+
+/* the rubber's double frame */
+.imprint-word::before,
+.imprint-word::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2.5cqi solid;
+  border-radius: 4cqi;
+}
+
+.imprint-word::after {
+  inset: 3.5cqi;
+  border-width: 0.6cqi;
+  border-radius: 1.2cqi;
+}
+
+/* paper behind the ink: the word is readable on any photo */
+.imprint::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 4cqi;
+  background: var(--imprint-paper);
+  opacity: 0.93;
+}
+
+/* Wet ink: darker, solid, and shining. The stamp hides it for the first half second, then it
+   dries in about a second. "Screen" lights up the ink and leaves the paper alone. */
+.imprint.wet {
+  animation: imprint-dry 1.8s ease-in-out both;
+}
+
+.imprint.wet .imprint-word {
+  animation: imprint-wet-ink 1.8s ease-in-out both;
+}
+
+.imprint.wet::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 4cqi;
+  background:
+    linear-gradient(112deg, transparent 25%, rgb(226 214 255 / 0.8) 31%, rgb(255 255 255 / 0.95) 32.5%, rgb(190 166 255 / 0.35) 35%, transparent 42%, transparent 66%, rgb(206 188 255 / 0.5) 69%, transparent 72%),
+    var(--imprint-glints) 0 0 / 120cqi 120cqi;
+  mix-blend-mode: screen;
+  animation: imprint-gloss 1.8s ease-in-out both;
+}
+
+@keyframes imprint-dry {
+  0%, 45% { --imprint-dry: 0; }
+  100% { --imprint-dry: 1; }
+}
+
+@keyframes imprint-wet-ink {
+  0%, 42% {
+    color: #24104f;
+    text-shadow: 0 0 0.35cqi #24104f;
+  }
+  100% {
+    color: var(--imprint-ink);
+    text-shadow: 0 0 0 transparent;
+  }
+}
+
+@keyframes imprint-gloss {
+  0%, 40% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* ---- the window: a dark room, a warm lamp over the desk */
+
+.stp-backdrop {
+  position: fixed;
+  top: var(--viewport-top, 0);
+  right: 0;
+  left: 0;
+  z-index: 90;
+  height: var(--viewport-height, 100dvh);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+/* on its own layer, so it can fade while the ticket flies off */
+.stp-backdrop::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(75% 62% at 50% 42%, rgb(52 38 40 / 0.86) 0%, rgb(20 19 38 / 0.9) 55%, rgb(6 9 22 / 0.94) 100%);
+  animation: fade 0.3s ease backwards;
+}
+
+.stp-backdrop.leaving::before {
+  opacity: 0;
+  transition: opacity 0.42s ease 0.08s;
+}
+
+.stp-dialog {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 100%;
+  /* room for the handle above the ticket, when the window has it to spare */
+  padding: max(12px, var(--safe-top, 0px), min(76px, var(--viewport-height, 100vh) - 648px)) 12px max(12px, var(--safe-bottom, 0px));
+  /* the stamp hangs over the edges without making the page scroll */
+  overflow: clip;
+  outline: none;
+}
+
+.stp-desk {
+  /* narrower when the window is short or the text is enlarged, so the button stays in view */
+  width: min(100%, clamp(320px, (var(--viewport-height, 100vh) - 340px) * 1.9, 580px));
+}
+
+.stp-ticket {
+  position: relative;
+  border-radius: var(--r-ticket);
+  background: var(--coupon);
+  box-shadow: 0 2px 2px rgb(0 0 0 / 0.3), 0 34px 60px -24px rgb(0 0 0 / 0.75);
+  transform-origin: 50% 60%;
+  animation: stp-slide 0.45s var(--ease) backwards;
+}
+
+@keyframes stp-slide {
+  from {
+    opacity: 0;
+    transform: translateY(60px) rotate(1.5deg);
+  }
+}
+
+.stp-face {
+  border-radius: var(--r-ticket) var(--r-ticket) 0 0;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.stp-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 46px;
+  padding: 0 2px 0 18px;
+  border-radius: var(--r-ticket) var(--r-ticket) 0 0;
+  background: var(--navy);
+  color: var(--on-navy);
+  font: 700 14px/1 var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.stp-admit {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.stp-head .figures {
+  color: #cdbff0;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.stp-close {
+  width: 44px;
+  height: 44px;
+}
+
+/* A little wider than the book's photo is tall, like there, so the mark sits the same way. */
+.stp-photo {
+  position: relative;
+  z-index: 2;
+  aspect-ratio: 1.9;
+  touch-action: none;
+}
+
+.stp-picture,
+.stp-marks {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.stp-picture img,
+.stp-picture .fallback {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.stp-marks,
+.stp-tool {
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  /* the stamp is the cursor */
+  .stp-dialog:is([data-phase="ready"], [data-phase="hold"]) .stp-photo {
+    cursor: none;
+  }
+}
+
+.stp-title {
+  display: -webkit-box;
+  /* margins, not padding: a third line would show in the padding */
+  margin: 14px 20px 12px;
+  overflow: hidden;
+  color: var(--text);
+  font: 800 32px/1.04 var(--display);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* ---- the stamp */
+
+.stp-tool,
+.stp-carrier {
+  position: absolute;
+  inset: 0;
+}
+
+.stp-tool {
+  z-index: 2;
+}
+
+/* the size of the photo, with its top left corner under the rubber: 1% here is 1% of the photo */
+.stp-carrier {
+  transform-origin: 0 0;
+  will-change: transform, opacity;
+}
+
+.stp-stamp {
+  position: absolute;
+  left: 0;
+  width: 58%;
+  overflow: visible;
+  transform: translate(-50%, -84.3%);
+}
+
+.stp-label {
+  font: 800 25px/1 var(--display);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.stp-level {
+  transform: scaleX(0);
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+}
+
+.stp-shadow {
+  position: absolute;
+  width: 50%;
+  aspect-ratio: 3.4;
+  border-radius: 12px;
+  transform: translate(-50%, -50%);
+}
+
+.stp-shadow.far {
+  background: rgb(8 8 24 / 0.62);
+  filter: blur(15px);
+}
+
+.stp-shadow.near {
+  background: rgb(6 4 20 / 0.85);
+  filter: blur(5px);
+}
+
+/* ---- the stub: the button first, then the question */
+
+.stp-stub {
+  position: relative;
+  display: grid;
+  min-height: 126px;
+  border-top: 2px dashed var(--lavender-line);
+  border-radius: 0 0 var(--r-ticket) var(--r-ticket);
+  background: var(--lavender);
+}
+
+.stp-stub::before,
+.stp-stub::after {
+  content: "";
+  position: absolute;
+  top: -12px;
+  left: -11px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #221b29;
+}
+
+.stp-stub::after {
+  right: -11px;
+  left: auto;
+}
+
+/* once it leaves, the notches would be dark discs over the app */
+.stp-backdrop.leaving .stp-stub::before,
+.stp-backdrop.leaving .stp-stub::after {
+  opacity: 0;
+}
+
+.stp-step {
+  padding: 14px 20px 16px;
+}
+
+.stp-step h2 {
+  margin: 0;
+  color: var(--text);
+  font: 800 24px/1.05 var(--display);
+  text-transform: uppercase;
+}
+
+.stp-ask {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.stp-ask .btn {
+  flex: none;
+  min-width: 170px;
+  height: 52px;
+}
+
+/* the stamp has landed: the button steps back while the ink shines */
+.stp-dialog:is([data-phase="stop"], [data-phase="lift"], [data-phase="settle"]) .stp-ask {
+  opacity: 0.2;
+  transition: opacity 0.25s;
+}
+
+.stp-hint {
+  margin: 3px 0 0;
+  color: var(--text-2);
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+.stp-error {
+  display: flex;
+  gap: 8px;
+  margin: 4px 0 0;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.stp-error .icon {
+  margin-top: 1px;
+}
+
+/* the error takes the hint's place, so the ticket keeps its height */
+.stp-words:has(.stp-error:not(:empty)) .stp-hint,
+.stp-error:empty {
+  display: none;
+}
+
+.stp-question {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 6px 12px;
+  padding-top: 8px;
+  animation: stp-ask 0.22s var(--ease) backwards;
+}
+
+@keyframes stp-ask {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.stp-skip {
+  height: 44px;
+  margin-right: -14px;
+  padding: 0 14px;
+}
+
+.stp-choices {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+/* printed boxes, each with a ring that says where the punch goes */
+.stp-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 50px;
+  padding: 0 14px 0 12px;
+  border: 1.5px solid var(--ink);
+  border-radius: 4px;
+  background: var(--coupon);
+  color: var(--ink);
+  font: 700 18px/1.05 var(--display);
+  letter-spacing: 0.05em;
+  text-align: left;
+  text-transform: uppercase;
+  transition: transform 0.12s var(--ease), background 0.15s;
+}
+
+.stp-choice:hover {
+  background: var(--lavender-hover);
+}
+
+.stp-choice:active {
+  transform: translateY(2px);
+}
+
+.stp-hole {
+  position: relative;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 1.5px dashed var(--line);
+  border-radius: 50%;
+}
+
+.stp-choice:hover .stp-hole {
+  border-color: var(--purple);
+}
+
+/* a real hole: the dark desk shows, with the paper's edge casting a shadow into it */
+.stp-choice.punched .stp-hole {
+  border: 0;
+  background: #17121d;
+  box-shadow: inset 0 3px 3px rgb(0 0 0 / 0.9), 0 1px 0 rgb(255 255 255 / 0.9), 0 0 0 1px rgb(13 27 61 / 0.28);
+  animation: stp-punch 0.16s cubic-bezier(0.2, 1.6, 0.4, 1) backwards;
+}
+
+@keyframes stp-punch {
+  from {
+    transform: scale(0.35);
+  }
+}
+
+.stp-dot {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.4), inset 0 0 0 1px rgb(13 27 61 / 0.18);
+  pointer-events: none;
+}
+
+/* ---- the news: second stamps, across the stub */
+
+.stp-news {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: 5px 10px;
+  padding: 6px 10px;
+  pointer-events: none;
+}
+
+.stp-question {
+  transition: opacity 0.12s;
+}
+
+.stp-dialog[data-phase="news"] .stp-question {
+  opacity: 0;
+}
+
+.stp-second {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 7px 13px 5px 10px;
+  border: 3px solid;
+  border-radius: 6px;
+  background: var(--imprint-paper);
+  color: var(--imprint-ink);
+  font: 800 21px/1 var(--display);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  transform: rotate(var(--lean));
+  animation: stp-land 0.17s cubic-bezier(0.5, 0, 0.9, 0.5) backwards;
+}
+
+.stp-second .icon {
+  width: 20px;
+  height: 20px;
+  margin-top: -2px;
+}
+
+@keyframes stp-land {
+  from {
+    opacity: 0;
+    transform: rotate(calc(var(--lean) * 3)) scale(2);
+  }
+}
+
+/* ---- under the ticket: sound, and the quick stamp */
+
+.stp-extras {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 18px;
+  min-height: 52px;
+  padding-top: 8px;
+  color: var(--on-navy);
+}
+
+.stp-backdrop.leaving .stp-extras {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.stp-offer {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+}
+
+.stp-quiet {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: #c9cfe0;
+  font-size: 15px;
+}
+
+.stp-quiet.strong {
+  color: var(--on-navy);
+  font-weight: 600;
+}
+
+.stp-quiet:hover {
+  background: rgb(255 255 255 / 0.1);
+}
+
+.stp-quick {
+  gap: 10px;
+  padding: 0 8px;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.stp-quick input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: #b59ce6;
+}
+
+/* on the dark desk and the navy head, the usual red ring would hardly show */
+:is(.stp-extras, .stp-head) :focus-visible {
+  outline-color: #fff;
+}
+
+@container app-viewport (max-width: 600px) {
+  .stp-head {
+    padding-left: 14px;
+    letter-spacing: 0.1em;
+  }
+
+  .stp-title {
+    margin: 13px 16px 11px;
+    font-size: 27px;
+  }
+
+  .stp-stub {
+    min-height: 148px;
+  }
+
+  .stp-step {
+    padding: 14px 16px 16px;
+  }
+
+  .stp-ask {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .stp-question {
+    align-content: center;
+    padding-top: 10px;
+  }
+
+  .stp-choices {
+    gap: 8px;
+  }
+
+  .stp-choice {
+    min-height: 56px;
+    padding: 0 8px 0 10px;
+    gap: 9px;
+    font-size: 17px;
+  }
+
+  .stp-second {
+    font-size: 18px;
+  }
+}
+
+/* ================================================================ end of stamp it yourself */

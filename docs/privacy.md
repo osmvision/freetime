@@ -12,7 +12,8 @@ control.
 
 ## On your PC (always)
 
-Settings, your picks history and ratings, your "not now" answers on Discover ("too long",
+Settings, your picks history and ratings, the marks of your stamps (where you pressed, the tilt and
+the ink), your "not now" answers on Discover ("too long",
 "already done", "another time"), your Discover shortcuts, imported Steam games, cached store and
 video lists, evening reminders, and friends added by code are stored in your Windows user folders
 (`%APPDATA%\freetime`). They never leave your PC unless you send something yourself. "Open data

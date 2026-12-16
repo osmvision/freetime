@@ -4,6 +4,7 @@
 import { api } from './api.js';
 import { btn, categoryIcon, emptyState, errText, fill, h, icon } from './dom.js';
 import { locale } from './i18n.js';
+import { imprintMark } from './imprint.js';
 import { photo } from './photos.js';
 import { openQuiz, quizBanner, quizCard, setQuizDot } from './quiz.js';
 
@@ -122,22 +123,28 @@ function badgeCard(b) {
   );
 }
 
+/** Stamped by hand: your own mark is on the photo, so the date gets a line of its own. Otherwise: the printed stamp. */
+function stampedOn(t) {
+  const date = shortDate(t.first);
+  const figures = t.times > 1 ? `${date} · ×${t.times}` : date;
+  if (t.imprint) return h('span', { class: 'book-date figures', role: 'img', 'aria-label': `Stamped ${date}` }, figures);
+  return h(
+    'span',
+    { class: 'book-stamp', 'aria-label': `Stamped ${date}` },
+    h('span', { class: 'book-stamp-word' }, 'Stamped'),
+    h('span', { class: 'figures' }, figures),
+  );
+}
+
 function ticketCard(t, shelf) {
   const stamped = t.first != null;
   const item = { id: t.id, title: t.title, category: shelf.category, category_label: shelf.label };
   return h(
     'li',
     { class: `book-ticket${stamped ? ' stamped' : ''}`, title: stamped ? t.title : `${t.title}: still to collect` },
-    h('div', { class: 'book-photo' }, photo(item)),
+    h('div', { class: 'book-photo' }, photo(item), stamped && t.imprint ? imprintMark(t.imprint) : null),
     h('span', { class: 'book-title' }, t.title),
-    stamped
-      ? h(
-          'span',
-          { class: 'book-stamp', 'aria-label': `Stamped ${shortDate(t.first)}` },
-          h('span', { class: 'book-stamp-word' }, 'Stamped'),
-          h('span', { class: 'figures' }, t.times > 1 ? `${shortDate(t.first)} · ×${t.times}` : shortDate(t.first)),
-        )
-      : null,
+    stamped ? stampedOn(t) : null,
   );
 }
 

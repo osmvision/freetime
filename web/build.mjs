@@ -11,7 +11,10 @@ await build({
 const ui = '../desktop/ui';
 const assets = ['/', '/offline.html', '/styles.css', '/web-auth.js', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/img/ideas/credits.json', '/support.json'];
 for (const directory of ['js', 'fonts']) {
-  for (const name of await readdir(`${ui}/${directory}`)) {
+  // Subfolders too (js/play, js/puzzles). Windows lists them with backslashes; the order is fixed so
+  // the same files always give the same version.
+  const names = (await readdir(`${ui}/${directory}`, { recursive: true })).map((name) => name.replaceAll('\\', '/')).sort();
+  for (const name of names) {
     if (name.endsWith('.js') || name.endsWith('.woff2')) assets.push(`/${directory}/${name}`);
   }
 }

@@ -5,7 +5,7 @@
 
 use freetime_core::{
     account::{self, Client, ConversationEntry, FriendEntry, Invite, Message as ChatMessage, NewInvite, OnlineProfile, ProfileEdit, Session},
-    catalog,
+    book, catalog,
     config::{self, Config},
     mine::{self, MyIdea, MyIdeaInput},
     places::{self, PlaceKind},
@@ -714,6 +714,16 @@ pub fn rate(id: String, ts: i64, rating: Option<i8>) -> Res<Vec<Pending>> {
     entry.rate(rating);
     h.save().map_err(err)?;
     Ok(pending_list(&h))
+}
+
+/// "I'm done": keeps the mark of your stamp on the pick and returns what it brought to the book.
+#[tauri::command(async)]
+pub fn stamp_pick(id: String, ts: i64, imprint: history::Imprint) -> Res<book::News> {
+    let mut h = History::load();
+    let news = book::stamp(&mut h, &catalog::load(), &id, ts, imprint, chrono::Local::now())
+        .ok_or_else(|| "Couldn't find that pick in your history.".to_string())?;
+    h.save().map_err(err)?;
+    Ok(news)
 }
 
 #[derive(Serialize)]
