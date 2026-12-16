@@ -15,6 +15,12 @@ test('the server runs exactly the rules the app ships', () => {
   assert.equal(server, app, 'run: node desktop/scripts/sync-game-rules.mjs');
 });
 
+test('the server replays tower duels with exactly the rules the app ships', () => {
+  const app = readFileSync(join(here, '../../desktop/ui/js/tower/logic.js'), 'utf8');
+  const server = readFileSync(join(here, '../functions/tower-duels/logic.js'), 'utf8');
+  assert.equal(server, app, 'run: node desktop/scripts/sync-game-rules.mjs');
+});
+
 const illegal = (fn, pattern) => assert.throws(fn, (e) => e instanceof IllegalMove && (!pattern || pattern.test(e.message)));
 
 /** Plays a list of moves, alternating as the state says. */
