@@ -701,16 +701,17 @@ pub fn open_link(url: String) -> Res<()> {
 
 // ---------------------------------------------------------------- history
 
-/// Sets the rating of one pick (1 loved, -1 not for me, 0 skipped) and returns what's left to rate.
+/// Sets the rating of one pick (1 loved, -1 not for me, 0 didn't do it, None done but not rated) and
+/// returns what's left to rate.
 #[tauri::command(async)]
-pub fn rate(id: String, ts: i64, rating: i8) -> Res<Vec<Pending>> {
+pub fn rate(id: String, ts: i64, rating: Option<i8>) -> Res<Vec<Pending>> {
     let mut h = History::load();
     let entry = h
         .entries
         .iter_mut()
         .find(|e| e.id == id && e.ts == ts)
         .ok_or_else(|| "Couldn't find that pick in your history.".to_string())?;
-    entry.rating = Some(rating.clamp(-1, 1));
+    entry.rate(rating);
     h.save().map_err(err)?;
     Ok(pending_list(&h))
 }

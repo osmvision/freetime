@@ -259,7 +259,7 @@ mod tests {
     use crate::catalog;
 
     fn entry(id: &str, cat: Category, ts: i64, rating: Option<i8>) -> Entry {
-        Entry { id: id.into(), category: cat, title: id.into(), tags: vec![], ts, rating, minutes: Some(30) }
+        Entry { id: id.into(), category: cat, title: id.into(), tags: vec![], ts, rating, skip_rating: false, minutes: Some(30) }
     }
 
     fn at(y: i32, m: u32, d: u32, h: u32) -> DateTime<Local> {
@@ -303,6 +303,27 @@ mod tests {
         assert!(b.badges.iter().any(|x| x.id == "first" && x.earned));
         assert!(b.badges.iter().any(|x| x.id == "explorer" && !x.earned && x.progress == 2));
         assert_eq!(b.total, cat.iter().filter(|s| s.category != Category::Video).count());
+    }
+
+    #[test]
+    fn skipping_the_rating_keeps_the_stamp() {
+        let cat = catalog::load();
+        let now = at(2026, 11, 19, 20);
+        let t = now.timestamp();
+        let mut h = History { entries: vec![entry("idea:run-5k", Category::Sport, t - 7200, None)], ..Default::default() };
+        h.entries[0].rate(None);
+        assert_eq!(book(&h, &cat, now).stamped, 1, "done, just not rated");
+        assert!(h.unrated(t, 0, 5).is_empty(), "not asked again");
+        let p = h.prefs(t);
+        assert!(p.liked.is_empty() && p.disliked.is_empty() && p.category_affinity(Category::Sport) == 0.0);
+
+        // It survives a save, and any later answer still counts.
+        let mut h: History = serde_json::from_str(&serde_json::to_string(&h).unwrap()).unwrap();
+        assert!(h.unrated(t, 0, 5).is_empty());
+        h.entries[0].rate(Some(1));
+        assert!(h.prefs(t).liked.contains("idea:run-5k"));
+        h.entries[0].rate(Some(0)); // didn't do it
+        assert_eq!(book(&h, &cat, now).stamped, 0);
     }
 
     #[test]

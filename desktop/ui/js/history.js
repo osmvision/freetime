@@ -134,7 +134,8 @@ function timeline(entries, root, ctx) {
 function entryRow(e, root, ctx) {
   const rate = async (rating) => {
     try {
-      await api.rate(e.id, e.ts, e.rating === rating ? 0 : rating);
+      // Pressed again: the rating goes, the pick stays done.
+      await api.rate(e.id, e.ts, e.rating === rating ? null : rating);
       if (rating > 0 && e.rating !== rating) offerShare({ kind: 'pick', idea_id: e.id, title: e.title, category: e.category ?? '', detail: '' });
       const main = document.getElementById('main');
       const y = main.scrollTop;

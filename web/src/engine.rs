@@ -541,14 +541,14 @@ pub fn invoke(call: Call, token: Option<&str>) -> Result<Value> {
         "rate" => {
             let id: String = arg(&args, "id")?;
             let ts: i64 = arg(&args, "ts")?;
-            let rating: i8 = arg(&args, "rating")?;
+            let rating: Option<i8> = arg(&args, "rating")?;
             state
                 .history
                 .entries
                 .iter_mut()
                 .find(|e| e.id == id && e.ts == ts)
                 .context("Pick not found")?
-                .rating = Some(rating.clamp(-1, 1));
+                .rate(rating);
             patch["history"] = json!(state.history);
             pending(&state)
         }

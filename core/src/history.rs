@@ -101,9 +101,20 @@ pub struct Entry {
     /// 1 = liked, -1 = disliked, 0 = skipped / didn't do it, None = not asked yet.
     #[serde(default)]
     pub rating: Option<i8>,
+    /// Done, but left without a rating on purpose: don't ask how it was again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub skip_rating: bool,
     /// Typical length of the pick, in minutes (absent in history written before it was kept).
     #[serde(default)]
     pub minutes: Option<u32>,
+}
+
+impl Entry {
+    /// Sets the answer to "how was it?": 1, -1, 0 (see `rating`), or None for "done, not rated".
+    pub fn rate(&mut self, rating: Option<i8>) {
+        self.rating = rating.map(|r| r.clamp(-1, 1));
+        self.skip_rating = rating.is_none();
+    }
 }
 
 /// The weekly recap: this week so far, last week, the streak and a few memories.
@@ -229,6 +240,7 @@ impl History {
             tags: s.tags.clone(),
             ts,
             rating: None,
+            skip_rating: false,
             minutes: Some(((s.min_minutes + s.max_minutes) / 2).clamp(5, 240)),
         });
         if self.entries.len() > MAX_ENTRIES {
@@ -283,7 +295,7 @@ impl History {
             .filter(|(_, e)| {
                 let age = now - e.ts;
                 // A finished quiz isn't asked "how was it?": you just played it in freetime.
-                e.rating.is_none() && !e.id.starts_with("quiz:") && !e.id.starts_with("puzzle:") && age >= min_age_secs && age <= RATE_WINDOW_SECS
+                e.rating.is_none() && !e.skip_rating && !e.id.starts_with("quiz:") && !e.id.starts_with("puzzle:") && age >= min_age_secs && age <= RATE_WINDOW_SECS
             })
             .map(|(i, _)| i)
             .take(limit)
@@ -516,7 +528,7 @@ mod tests {
     use super::*;
 
     fn entry(id: &str, cat: Category, rating: Option<i8>, ts: i64) -> Entry {
-        Entry { id: id.into(), category: cat, title: id.into(), tags: vec!["cardio".into()], ts, rating, minutes: None }
+        Entry { id: id.into(), category: cat, title: id.into(), tags: vec!["cardio".into()], ts, rating, skip_rating: false, minutes: None }
     }
 
     fn at(y: i32, m: u32, d: u32, h: u32) -> chrono::DateTime<chrono::Local> {
@@ -688,5 +700,6 @@ mod tests {
         let old = r#"{"entries":[{"id":"a","category":"sport","title":"A","ts":1}]}"#;
         let h: History = serde_json::from_str(old).unwrap();
         assert!(h.passes.is_empty() && h.never.is_empty() && h.entries.len() == 1);
+        assert!(h.entries[0].rating.is_none() && !h.entries[0].skip_rating);
     }
 }

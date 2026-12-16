@@ -87,6 +87,7 @@ pub fn finish(kind: &str, day: NaiveDate, secs: u32, score: Option<u32>, log: &m
         tags: vec!["puzzle".to_string()],
         ts: now(),
         rating: None,
+        skip_rating: false,
         minutes: Some((solve.secs / 60).max(1)),
     });
     Ok(solve)
