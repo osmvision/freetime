@@ -525,3 +525,38 @@ test('variants: a smaller dots and boxes, and the swap opening of giant tic-tac-
   await expect(go.locator('.go-choose')).toHaveCount(0, { timeout: 8000 });
   expect(errors).toEqual([]);
 });
+
+for (const supported of [true, false]) {
+  test(`tower duels are followed live on their own channel, ${supported ? 'when' : 'never unless'} the server has them`, async ({ page }) => {
+    // Signed in, with a stand-in for the live connection that notes which tables each channel asks for.
+    await page.route('**/web-auth.js', (route) => route.fulfill({
+      contentType: 'text/javascript',
+      body: `export function createClient() {
+        const session = { access_token: 'TOKEN', user: { id: 'me' } };
+        window.channels = {};
+        return {
+          auth: { onAuthStateChange: (cb) => cb('SIGNED_IN', session), getSession: async () => ({ data: { session }, error: null }) },
+          removeChannel: async () => {},
+          channel(name) {
+            const c = { on: (_, { table }) => { (window.channels[name] ??= []).push(table); return c; }, subscribe: () => c };
+            return c;
+          },
+        };
+      }`,
+    }));
+    const asked = [];
+    await page.route('**/api/invoke', async (route) => {
+      const { cmd } = route.request().postDataJSON();
+      if (cmd !== 'tower_duels') return route.fulfill({ status: 400, json: { error: 'offline' } });
+      asked.push(cmd);
+      return route.fulfill({ json: { value: { supported, duels: [] }, patch: {} } });
+    });
+    await page.goto('/');
+    await expect.poll(() => asked.length).toBeGreaterThan(0);
+    await page.waitForTimeout(300);
+    const channels = await page.evaluate(() => window.channels);
+    expect(channels['freetime-me']).toContain('messages');
+    expect(channels['freetime-me']).not.toContain('tower_duels');
+    expect(channels['freetime-tower-me']).toEqual(supported ? ['tower_duels'] : undefined);
+  });
+}
