@@ -149,7 +149,7 @@ test('the automatic refresh keeps the ticket on screen', async ({ page }) => {
 });
 
 // After Start, the idea is in progress: "I'm done" asks how it was right away, not next time.
-test('Start, then "I’m done" and one tap to say how it was', async ({ page }) => {
+test('Start, then "I’m done": stamp the ticket, and one tap to say how it was', async ({ page }) => {
   page.on('popup', (popup) => popup.close().catch(() => {}));
   await openDiscover(page);
   const title = await leadTitle(page).textContent();
@@ -165,12 +165,18 @@ test('Start, then "I’m done" and one tap to say how it was', async ({ page }) 
   await page.reload();
   await expect(strip).toContainText(title);
 
+  // Leaving without stamping changes nothing.
+  const dialog = page.getByRole('dialog', { name: 'Stamp your ticket' });
   await strip.getByRole('button', { name: 'I’m done' }).click();
-  const rate = page.locator('#view-discover .strip').filter({ hasText: `How was ${title}?` });
-  await expect(rate.getByRole('button', { name: 'Loved it' })).toBeFocused();
-  await rate.getByRole('button', { name: 'Loved it' }).click();
-  await expect(page.getByText('Noted: more ideas like that')).toBeVisible();
-  await expect(rate).toHaveCount(0);
+  await expect(dialog).toContainText(title);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(strip).toContainText(title);
+
+  await strip.getByRole('button', { name: 'I’m done' }).click();
+  await dialog.getByRole('button', { name: 'Stamp it' }).click();
+  await dialog.getByRole('button', { name: 'Loved it' }).click();
+  await expect(dialog).toHaveCount(0);
   await expect(strip).toHaveCount(0);
 
   // Answered once: a reload doesn't ask again.
@@ -187,9 +193,10 @@ test('Skip after "I’m done", or taking a rating back, keeps the stamp', async 
   const title = (await daily.locator('strong').textContent()).trim();
   await daily.getByRole('button').click();
   await page.locator('.now-strip').getByRole('button', { name: 'I’m done' }).click();
-  const rate = page.locator('#view-discover .strip').filter({ hasText: `How was ${title}?` });
-  await rate.getByRole('button', { name: 'Skip' }).click();
-  await expect(rate).toHaveCount(0);
+  const dialog = page.getByRole('dialog', { name: 'Stamp your ticket' });
+  await dialog.getByRole('button', { name: 'Stamp it' }).click();
+  await dialog.getByRole('button', { name: 'Skip' }).click();
+  await expect(dialog).toHaveCount(0);
   await page.reload();
   await expect(daily).toContainText('Stamped');
 
@@ -203,6 +210,40 @@ test('Skip after "I’m done", or taking a rating back, keeps the stamp', async 
   await page.reload();
   await page.getByRole('button', { name: 'Discover', exact: true }).click();
   await expect(daily).toContainText('Stamped');
+});
+
+test('the mark you stamp by hand is the same in the ticket book, also after a reload', async ({ page }) => {
+  const errors = trackErrors(page);
+  page.on('popup', (popup) => popup.close().catch(() => {}));
+  await openDiscover(page);
+  const daily = page.locator('.mini-ticket.daily');
+  const title = (await daily.locator('strong').textContent()).trim();
+  await daily.getByRole('button').click();
+  await page.locator('.now-strip').getByRole('button', { name: 'I’m done' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Stamp your ticket' });
+  const mark = dialog.locator('.imprint').first();
+  await dialog.getByRole('button', { name: 'Stamp it' }).waitFor();
+  // Move the stamp off its usual spot first, with the keyboard.
+  for (const key of ['ArrowLeft', 'ArrowLeft', 'ArrowUp']) await page.keyboard.press(key);
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByRole('button', { name: 'Loved it' })).toBeVisible();
+  const vars = (el) => ['--x', '--y', '--tilt', '--ink'].map((v) => Math.round(parseFloat(el.style.getPropertyValue(v)) * 100) / 100);
+  const pressed = await mark.evaluate(vars);
+  await dialog.getByRole('button', { name: 'Loved it' }).click();
+  await expect(dialog).toHaveCount(0);
+
+  for (const again of [false, true]) {
+    if (again) {
+      await page.reload();
+      await expect(page.locator('.coupon')).toBeVisible(FIRST_IDEA);
+    }
+    await page.locator('.today-book').click();
+    const card = page.locator('.book-ticket.stamped').filter({ hasText: title });
+    expect(await card.locator('.imprint').evaluate(vars)).toEqual(pressed);
+    await page.getByRole('button', { name: 'Discover', exact: true }).click();
+  }
+  expect(errors).toEqual([]);
 });
 
 test('on a phone, the context folds into one line that opens on a tap', async ({ page }) => {
