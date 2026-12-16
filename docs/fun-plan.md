@@ -1,6 +1,6 @@
 # freetime fun plan: stamp it, stack it, build your town
 
-Status: proposal, December 2026, after version 0.6.2. Builds on [engagement-plan.md](engagement-plan.md)
+Status: in progress, December 2026, after version 0.6.2. Builds on [engagement-plan.md](engagement-plan.md)
 (ticket book, badges, challenges) and [games-plan.md](games-plan.md) (games, sound, duels).
 
 ## Goal
@@ -255,11 +255,11 @@ and keep phases 1 to 4. The art is the expensive part, so it comes after this te
 
 ---
 
-## Conflict to settle: "the fun happens off-screen"
+## Settled: "the fun happens off-screen"
 
 The first rule of the engagement plan says that fun inside the app must not replace doing things. Phases 1,
-2 and 5 respect it: real activities feed them. Ticket Tower is fun on the screen only. Proposed limits:
-rounds of one minute, no automatic restart, no daily duty, and a real idea at the end of each round. Board
+2 and 5 respect it: real activities feed them. Ticket Tower is fun on the screen only. Decided in
+December 2026: it is allowed, with limits. Rounds of one minute, no automatic restart, no daily duty, and a real idea at the end of each round. Board
 games already follow the same compromise.
 
 ## Ideas kept for later
@@ -293,9 +293,9 @@ on the resource's own page first, prefer MIT, ISC or CC0, and credit it. Do not 
 
 ## Order and progress
 
-1. Phase 0: **in progress** ("Skip" fix on `fix-skip-keeps-stamp`).
-2. Phase 1: to do.
-3. Phase 2: to do, then release 0.7.
-4. Phase 3: to do.
+1. Phase 0: "Skip" keeps the stamp, **done** (#64). "Surprise me" and the web cache ship with phases 2 and 1.
+2. Phase 1: **in progress** (`stamp-it`).
+3. Phase 2: **in progress** (`departure-board`), then release 0.7.
+4. Phase 3: next, after the departure board (`ticket-tower`).
 5. Phase 4: to do, then release 0.8.
 6. Phase 5: prototype, then decide.
