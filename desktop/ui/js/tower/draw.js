@@ -36,6 +36,7 @@ export class TowerView {
     this.ctx = canvas.getContext('2d');
     this.best = 0;
     this.state = null;
+    this.ghost = null; // another tower to show small, at the side: { state, name }
     this.onStale = null; // asks the owner for a frame when nothing moves
     this.observer = new ResizeObserver(() => this.measure());
     this.observer.observe(canvas);
@@ -67,7 +68,7 @@ export class TowerView {
     this.floor = h - this.desk;
     const css = getComputedStyle(this.canvas);
     this.c = {};
-    for (const name of ['stage', 'dot', 'paper', 'paper-2', 'head', 'head-ink', 'ink', 'line', 'desk', 'desk-ink', 'accent', 'accent-ink', 'flash', 'wall-ink']) {
+    for (const name of ['stage', 'dot', 'paper', 'paper-2', 'head', 'head-ink', 'ink', 'line', 'desk', 'desk-ink', 'accent', 'accent-ink', 'flash', 'wall-ink', 'ghost']) {
       this.c[name] = css.getPropertyValue(`--tw-${name}`).trim() || '#000';
     }
     this.dots = this.makeDots();
@@ -410,6 +411,7 @@ export class TowerView {
     this.drawWall(g);
     if (this.shake) g.translate(Math.sin(this.time * 70) * 5 * this.shake, 0);
     this.drawDesk(g);
+    if (this.ghost) this.drawGhost(g);
     const first = Math.max(0, Math.floor((this.camera - this.desk) / this.row) - 1);
     for (let n = first; n <= state.height; n++) {
       if (this.y(this.rise(n)) < -this.row * 2) break;
@@ -460,6 +462,49 @@ export class TowerView {
         g.font = `700 ${Math.round(12 + this.w * 0.005)}px "Barlow Condensed", sans-serif`;
         g.fillText(t('Your best').toUpperCase(), this.w - 8, y - 5);
       }
+    }
+    g.globalAlpha = 1;
+  }
+
+  /**
+   * Your friend's tower, as they built it: flat, pale and narrow, at the same height as yours and outside the place
+   * where tickets land. Your own ticket passes in front of it. When its top is out of sight, a mark says where it is.
+   */
+  drawGhost(g) {
+    const { state, name } = this.ghost;
+    const middle = this.x(4350);
+    const thin = this.scale * 0.26;
+    g.fillStyle = this.c.ghost;
+    const first = Math.max(0, Math.floor((this.camera - this.desk) / this.row));
+    for (let n = first; n <= state.height; n++) {
+      const y = this.y(this.rise(n));
+      if (y < -this.row) break;
+      const { x, w } = state.tickets[n];
+      g.fillRect(middle + x * thin, y + 1, Math.max(2, w * thin), this.row - 2);
+    }
+    const ceiling = 96; // under the scores
+    const top = this.y(this.rise(state.height));
+    const y = clamp(top - 7, ceiling, this.h - 12);
+    const ahead = top - 7 < ceiling;
+    const below = top - 7 > this.h - 12;
+    g.fillStyle = this.c['wall-ink'];
+    g.globalAlpha = 0.85;
+    g.textAlign = 'center';
+    g.textBaseline = 'alphabetic';
+    g.font = `700 ${Math.round(11 + this.w * 0.004)}px "Barlow Condensed", "Barlow", sans-serif`;
+    const room = 2 * (this.w - middle) - 8;
+    let text = name;
+    while (text.length > 1 && g.measureText(text).width > room) text = text.slice(0, -1);
+    if (text !== name) text = `${text.slice(0, -1)}.`;
+    g.fillText(text, middle, y);
+    if (ahead || below) {
+      const tip = ahead ? y - 20 : y + 10;
+      const base = ahead ? tip + 6 : tip - 6;
+      g.beginPath();
+      g.moveTo(middle, tip);
+      g.lineTo(middle - 6, base);
+      g.lineTo(middle + 6, base);
+      g.fill();
     }
     g.globalAlpha = 1;
   }
