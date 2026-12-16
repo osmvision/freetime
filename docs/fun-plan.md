@@ -295,7 +295,8 @@ on the resource's own page first, prefer MIT, ISC or CC0, and credit it. Do not 
 
 1. Phase 0: "Skip" keeps the stamp, **done** (#64). "Surprise me" and the web cache ship with phases 2 and 1.
 2. Phase 1: **in progress** (`stamp-it`).
-3. Phase 2: **in progress** (`departure-board`), then release 0.7.
+3. Phase 2: **built, to be merged** (`departure-board`), with the desktop half of phase 0: "Surprise me" follows your
+   time, company, budget and mood. Left to do: try the sound on real speakers, then release 0.7.
 4. Phase 3: next, after the departure board (`ticket-tower`).
 5. Phase 4: to do, then release 0.8.
 6. Phase 5: prototype, then decide.
