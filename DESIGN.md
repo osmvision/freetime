@@ -164,7 +164,9 @@ Navy top bar. Tabs are caps Barlow Condensed 17px, icon plus label; the active t
 One-line lavender baggage tags on the right of the top bar: the weather (Lucide sky icon, place, temperature; sky in the tooltip) and sync state (Synced or Syncing, counts in the tooltip, refresh action).
 
 ### Stamps
-VOID (jet red) and VALIDATED (carbon purple), 5px border, rotated -11°, pressed in from 1.7× in 320ms. Reduced motion: instant.
+VOID (jet red) and the quiz's STAMPED (carbon purple), 5px border, rotated -11°, pressed in from 1.7× in 320ms. Reduced motion: instant.
+
+Start only punches a small hole in the ticket. The stamp comes after "I'm done", when you press it yourself (`ui/js/stamp.js`). Your mark is carbon purple ink, placed, tilted and inked the way you pressed it; the ticket on Discover and the ticket book show that same mark (`ui/js/imprint.js`).
 
 ### Games
 - **Game window:** one shared frame (`ui/js/game-window.js`): a navy coupon head (icon, name, then who or which number in figures, 44px head buttons), the status line, the board, the rule, the buttons. "Your turn" is a lavender band on the status line.

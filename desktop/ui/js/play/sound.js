@@ -1,5 +1,5 @@
-// Game sounds, made on the spot with Web Audio: no audio files to bundle or load. Off until the
-// player switches them on in a game window; the choice is kept on this device.
+// Game and stamp sounds, made on the spot with Web Audio: no audio files to bundle or load. Off until the
+// player switches them on, in a game window or at the first stamp; the choice is kept on this device.
 
 const KEY = 'freetime.play.sound';
 let ctx = null;
@@ -9,6 +9,15 @@ export function soundOn() {
     return localStorage.getItem(KEY) === '1';
   } catch {
     return false;
+  }
+}
+
+/** True once the player has said yes or no: until then, the stamping window asks. */
+export function soundChosen() {
+  try {
+    return localStorage.getItem(KEY) !== null;
+  } catch {
+    return true; // The answer could not be kept, so don't keep asking.
   }
 }
 
@@ -91,6 +100,34 @@ const SOUNDS = {
   },
   win: (a) => [523, 659, 784, 1047].forEach((freq, k) => tone(a, { freq, type: 'triangle', at: k * 0.09, dur: 0.16, gain: 0.11 })),
   lose: (a) => [392, 330, 262].forEach((freq, k) => tone(a, { freq, type: 'triangle', at: k * 0.12, dur: 0.2, gain: 0.1 })),
+  // The stamp, and the paper around it.
+  press: (a) => {
+    // Wood and brass taking the weight: two faint creaks, the second a little lower.
+    tone(a, { freq: 148, to: 196, type: 'sawtooth', dur: 0.09, gain: 0.014 });
+    tone(a, { freq: 172, to: 128, type: 'sawtooth', at: 0.1, dur: 0.12, gain: 0.011 });
+    noise(a, { dur: 0.16, gain: 0.018, freq: 900, type: 'bandpass' });
+  },
+  stamp: (a) => {
+    // The desk, deep; a knock small speakers can play too; the slap of rubber on paper.
+    tone(a, { freq: 128, to: 44, dur: 0.26, gain: 0.42 });
+    tone(a, { freq: 250, to: 92, type: 'triangle', dur: 0.09, gain: 0.2 });
+    noise(a, { dur: 0.045, gain: 0.26, freq: 2100, type: 'bandpass' });
+    noise(a, { dur: 0.15, gain: 0.2, freq: 380 });
+  },
+  punch: (a) => {
+    // The jaws close, the paper gives way, the spring opens them again.
+    noise(a, { dur: 0.022, gain: 0.3, freq: 3400, type: 'bandpass' });
+    tone(a, { freq: 900, to: 280, type: 'triangle', dur: 0.045, gain: 0.14 });
+    noise(a, { at: 0.085, dur: 0.025, gain: 0.09, freq: 4600, type: 'bandpass' });
+  },
+  paper: (a) => {
+    noise(a, { dur: 0.24, gain: 0.055, freq: 3000, type: 'bandpass' });
+    noise(a, { at: 0.05, dur: 0.2, gain: 0.035, freq: 5200, type: 'highpass' });
+  },
+  tap: (a) => {
+    tone(a, { freq: 420, to: 260, dur: 0.035, gain: 0.05 });
+    noise(a, { dur: 0.012, gain: 0.03, freq: 2600, type: 'bandpass' });
+  },
   draw: (a) => [440, 440].forEach((freq, k) => tone(a, { freq, type: 'triangle', at: k * 0.12, dur: 0.14, gain: 0.09 })),
 };
 

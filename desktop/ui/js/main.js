@@ -19,6 +19,7 @@ import * as gamesView from './games.js';
 import { watchGameInvites } from './game-invites.js';
 import { watchReminders } from './evenings.js';
 import { checkSurprise } from './surprise.js';
+import { sound } from './play/sound.js';
 
 initDisplay();
 initViewport();
@@ -118,6 +119,28 @@ document.addEventListener('keydown', (e) => {
     goto(view);
   }
 });
+
+// ---------------------------------------------------------------- buttons that press
+
+// A soft click for the main buttons, however they are pressed (disabled buttons send no click).
+// Capture: also heard when the button's own code stops the event or removes the button.
+document.addEventListener('click', (e) => e.target.closest?.('.btn') && sound('tap'), true);
+
+// The sink itself is CSS, on one class for every way to press: :active skips Enter, and touch on iPhone.
+let sunk = null;
+const release = () => {
+  sunk?.classList.remove('pressed');
+  sunk = null;
+};
+const sink = (e) => {
+  if (e.type === 'keydown' ? e.repeat || (e.key !== 'Enter' && e.key !== ' ') : e.button !== 0) return;
+  release();
+  sunk = e.target.closest?.('.btn') ?? null;
+  sunk?.classList.add('pressed');
+};
+for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, sink, true);
+for (const type of ['pointerup', 'pointercancel', 'keyup']) document.addEventListener(type, release, true);
+window.addEventListener('blur', release);
 
 // ---------------------------------------------------------------- your profile chip
 

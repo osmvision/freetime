@@ -26,6 +26,8 @@ import { todayStrip } from './book.js';
 import { offerShare } from './feed.js';
 import { shareTicket } from './share.js';
 import { renderPlayNow } from './play-now.js';
+import { openStamp } from './stamp.js';
+import { imprintMark } from './imprint.js';
 import { comingUp, eveningIdeas, planEvening } from './evenings.js';
 import { BUILT_IN, MAX_SHORTCUTS, MOOD_KEY, myShortcuts, saveShortcuts } from './shortcuts.js';
 
@@ -66,6 +68,8 @@ const state = {
   setup: null,
   pending: [],
   now: null, // the idea in progress, see loadNow
+  started: null, // { id, el }: the ticket you pressed Start on, marked once you stamp it
+  stamping: false, // the stamping window is open
   hidden: new Set(), // voided during this session
   shuffled: new Set(), // already shown, skipped by "Other picks"
   lead: null, // { c, el }: the ticket on top, for the S / N shortcuts and "Other picks"
@@ -787,6 +791,49 @@ function setNow(n, { focus = false } = {}) {
 }
 
 /**
+ * "I'm done": you stamp the ticket yourself, then say how it was (stamp.js). Leaving without
+ * stamping keeps the idea in progress.
+ */
+async function finishNow(n) {
+  if (state.stamping) return;
+  state.stamping = true;
+  let rated = null;
+  let mark = null;
+  try {
+    const { stamped, rating } = await openStamp({
+      pick: n,
+      commit: async (imprint) => {
+        const news = await api.stampPick(n.id, n.ts, imprint);
+        mark = imprint;
+        // Saved: if the app closes before the rating, the strip asks for it next time.
+        setNow({ ...n, done: true });
+        return news;
+      },
+      rate: (r) => {
+        rated = api.rate(n.id, n.ts, r).then(
+          (pending) => (state.pending = pending),
+          (e) => toast(errText(e), 'error'),
+        );
+        return rated;
+      },
+      flyTo: () => els.today?.querySelector('.today-book') ?? null,
+    });
+    if (!stamped) return;
+    // The window doesn't wait for the save: without this, the strip could ask about it again.
+    await rated;
+    setNow(null);
+    finishedCoupon(n.id, mark);
+    renderToday();
+    renderHead();
+    // "I'm done" is gone with its strip: the keyboard carries on from the ticket.
+    if (document.activeElement === document.body) els.results.querySelector('.btn:not(:disabled)')?.focus({ preventScroll: true });
+    if (rating > 0) offerShare({ kind: 'pick', idea_id: n.id, title: n.title, category: n.category ?? '', detail: '' });
+  } finally {
+    state.stamping = false;
+  }
+}
+
+/**
  * The strip above the ticket. While an idea is in progress: "I'm done", then one tap to say how it
  * was. Otherwise "how was it?" for a pick made a while ago.
  */
@@ -804,12 +851,12 @@ function renderRate() {
           'div',
           { class: 'strip-text' },
           h('strong', {}, h('span', {}, 'In progress:'), ' ', h('span', { translate: 'no' }, n.title)),
-          h('span', {}, `Started at ${time}. When you finish, one tap tells freetime how it was.`),
+          h('span', {}, `Started at ${time}. When you finish, stamp your ticket.`),
         ),
         h(
           'div',
           { class: 'strip-actions' },
-          btn({ label: 'I’m done', icon: 'check', kind: 'primary', small: true, onclick: () => setNow({ ...n, done: true }, { focus: true }) }),
+          btn({ label: 'I’m done', icon: 'check', kind: 'primary', small: true, onclick: () => finishNow(n) }),
           n.link ? btn({ label: 'Open again', icon: 'external-link', small: true, onclick: () => openLink(n.link) }) : null,
           btn({ label: 'Close', icon: 'x', square: true, small: true, kind: 'quiet', onclick: () => setNow(null) }),
         ),
@@ -1226,9 +1273,28 @@ function startedButton(el) {
   button.replaceWith(done);
 }
 
-function stamp(el, kind) {
+/** Start punches the ticket, like a conductor; the stamp waits for "I'm done". */
+function punch(el) {
+  el.querySelector('.coupon-punch')?.remove();
+  el.append(h('span', { class: 'coupon-punch', 'aria-hidden': 'true' }));
+}
+
+/** The ticket you just stamped, if it's still on screen: your mark, and no longer "In progress". */
+function finishedCoupon(id, mark) {
+  const s = state.started;
+  state.started = null;
+  if (s?.id !== id || !s.el.isConnected) return;
+  s.el.querySelector('.coupon-punch')?.remove();
+  s.el.querySelector('.stub-photo')?.append(imprintMark(mark));
+  const done = btn({ label: 'Stamped', icon: 'stamp', kind: 'primary' });
+  done.disabled = true;
+  done.classList.add('started');
+  s.el.querySelector('.btn.started')?.replaceWith(done);
+}
+
+function stampVoid(el) {
   el.querySelector('.stamp')?.remove();
-  el.append(h('div', { class: `stamp ${kind}`, 'aria-hidden': 'true' }, kind === 'void' ? 'Void' : 'Validated'));
+  el.append(h('div', { class: 'stamp void', 'aria-hidden': 'true' }, 'Void'));
 }
 
 /** "Not this one": stamp VOID, tear the coupon off, rank again without it. The idea is passed
@@ -1243,7 +1309,7 @@ async function voidCoupon(c, el) {
 async function tearCoupon(el) {
   state.lead = null;
   if (state.shownLead?.el === el) state.shownLead = null; // torn up: never kept by a refresh
-  stamp(el, 'void');
+  stampVoid(el);
   if (!reducedMotion()) {
     await wait(380);
     el.classList.add('tearing');
@@ -1305,7 +1371,7 @@ export async function startIdea(c) {
 }
 
 /**
- * "Start": record the pick, stamp VALIDATED, open the link if there is one. The idea is then in
+ * "Start": record the pick, punch the ticket, open the link if there is one. The idea is then in
  * progress: the strip above the ticket offers "I'm done" and asks how it was right away.
  */
 async function start(c, el) {
@@ -1318,8 +1384,9 @@ async function start(c, el) {
     renderToday();
     renderHead();
     if (el) {
-      stamp(el, 'validated');
+      punch(el);
       startedButton(el);
+      state.started = { id: c.id, el };
     }
     if (Number.isFinite(picked?.ts)) {
       setNow({ id: c.id, ts: picked.ts, title: c.title, category: c.category, link: c.link ?? null, at: Date.now() });
