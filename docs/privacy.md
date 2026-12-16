@@ -63,6 +63,11 @@ To work, the app contacts these services, and only for what you see on screen:
 - Quiz duels you play with friends: who played, the questions, your answers and the scores.
   Duels older than 30 days no longer show in the app; they are part of your data export, and
   deleted with your account.
+- Ticket Tower duels with friends: who played, the run's starting number, when you pressed during the
+  round, the scores and the dates. The server also keeps the starting numbers it gave you for new rounds,
+  and deletes those older than a day the next time you start one. Duels older than 30 days no longer show
+  in the app; they are part of your data export, and deleted with your account. Solo rounds stay on
+  your device.
 - Games you play with friends (Four in a row, Draughts, Chess, Torpedoes...): the board, whose turn it
   is and the result, and for Torpedoes where you placed your ships. Games against the computer
   stay on your PC. You can clear a finished game, or all of them, from your list: that hides them
@@ -108,6 +113,9 @@ Closed reports and their photos are deleted after one year. Deleting your accoun
   can message you. Turning it off removes you from both right away.
 - In a quiz duel, you and your friend see each other's score. Your answers are never shown to the
   other player.
+- In a Ticket Tower duel, your friend sees your round (your tower, and when you pressed) and your score once
+  they open the duel, and you see theirs once they have played. Until they open it, they only see that
+  you sent one.
 - In a game with a friend, you both see the board. In Torpedoes, the other player never sees your
   ships, only where their own shots landed.
 - In an evening, the host and every guest see who is invited and each guest's answers. Nobody

@@ -174,9 +174,10 @@ and blocking.
 
 ### 4.1 The duel
 
-1. You play a round and send it to a friend.
+1. You start a duel round, play it and send it to a friend. The server picks its starting number, so nobody
+   can choose an easy one; an ordinary solo round cannot be sent.
 2. Your friend gets **exactly the same run**, at any time in the next 7 days, with your tower rising as a
-   pale ghost beside theirs.
+   pale ghost beside theirs. They see your score only when they open it, and then have 10 minutes to play.
 3. Both towers are then shown side by side, with "Rematch".
 
 Wins go into the head-to-head record. There is no public ranking for this game.
@@ -189,8 +190,9 @@ stop a robot that presses perfectly, which is one more reason to keep duels betw
 
 ### 4.3 Server
 
-- Migration `…_tower_duels.sql`: one table for the duel (players, starting number, scores, status) and one
-  for the presses, kept apart as `duel_answers` is, so live updates never carry them.
+- Migration `…_tower_duels.sql`: one table for the duel (players, scores once it's over, status), one for the
+  rounds (starting number, presses), kept apart as `duel_answers` is, so live updates never carry them, and
+  one for the starting numbers the server gave out.
 - Players read only their own duels, and every change goes through functions that check friendship and
   blocks. Runs are limited in length and in number.
 - The rules are copied by `sync-game-rules.mjs`, with the same "copies must match" test.
@@ -297,5 +299,6 @@ on the resource's own page first, prefer MIT, ISC or CC0, and credit it. Do not 
 2. Phase 1: **in progress** (`stamp-it`).
 3. Phase 2: **in progress** (`departure-board`), then release 0.7.
 4. Phase 3: next, after the departure board (`ticket-tower`).
-5. Phase 4: to do, then release 0.8.
+5. Phase 4: **in progress** (`tower-duels`). The server side is written and tested, and not live yet: see
+   [tower-duels-release.md](tower-duels-release.md). The duel screens come after the game. Then release 0.8.
 6. Phase 5: prototype, then decide.
