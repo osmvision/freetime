@@ -27,6 +27,7 @@ const duel = (over = {}) => ({
 
 /**
  * A signed-in page. `server` holds the duels and what each command answers; `server.calls` lists the duel commands.
+ * `server.live`: also the live connection, so `changed` below can send what the server would.
  * `server.down`: how many of the next calls to a command fail like a cut connection: { play_tower_duel: 1 }.
  */
 async function signIn(page, server) {
@@ -36,8 +37,15 @@ async function signIn(page, server) {
     contentType: 'text/javascript',
     body: `export function createClient() {
       const session = ${server.signedIn ? "{ access_token: 'TOKEN', user: { id: 'me' } }" : 'null'};
+      const live = ${server.live === true};
+      window.__tables = {};
+      const channel = () => {
+        const c = { on: (_, { table }, cb) => { (window.__tables[table] ??= []).push(cb); return c; }, subscribe: () => c };
+        return c;
+      };
       return {
-        auth: { onAuthStateChange: () => {}, getSession: async () => ({ data: { session }, error: null }) },
+        auth: { onAuthStateChange: (cb) => { if (live) cb('SIGNED_IN', session); }, getSession: async () => ({ data: { session }, error: null }) },
+        channel,
         removeChannel: async () => {},
       };
     }`,
@@ -301,6 +309,74 @@ test('tower duel: a cut connection keeps the round, which is sent again or found
   await game.getByRole('button', { name: 'Send again' }).click();
   await expect(game.locator('.tower-verdict')).toHaveText('Sent to Sam');
   expect(errors).toEqual([]);
+});
+
+/** A change to a duel, as the live connection tells it. */
+async function changed(page, eventType, row) {
+  await page.waitForFunction(() => window.__tables?.tower_duels?.length);
+  await page.evaluate((change) => window.__tables.tower_duels.forEach((cb) => cb(change)), { eventType, new: { id: DUEL, ...row } });
+}
+
+test('tower duel: a challenge and an answer are announced, with a way there', async ({ page }) => {
+  const server = { live: true, duels: [] };
+  const errors = await openGames(page, server);
+  const card = page.locator('.game-invite-toast');
+
+  server.duels = [duel()];
+  await changed(page, 'INSERT', { challenger: SAM.id, opponent: 'me', status: 'open' });
+  await expect(card).toContainText('Sam invites you to play');
+  await expect(card).toContainText('Ticket Tower');
+  await card.getByRole('button', { name: 'View invitation' }).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.locator(`#tower-invite-${DUEL}`)).toBeFocused();
+  expect(called(server, 'open_tower_duel'), 'looking at it opens nothing').toHaveLength(0);
+
+  // You answered it yourself: nothing to announce.
+  await changed(page, 'UPDATE', { challenger: SAM.id, opponent: 'me', status: 'done' });
+  // Yours was opened, then played: only the end is announced.
+  server.duels = [duel({ challenger: true, state: 'done', my_score: 12, their_score: 9, play_before: null })];
+  await changed(page, 'UPDATE', { challenger: 'me', opponent: SAM.id, status: 'open' });
+  await changed(page, 'UPDATE', { challenger: 'me', opponent: SAM.id, status: 'done' });
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText('Sam played your duel');
+  await card.getByRole('button', { name: 'See the result' }).click();
+  await expect(page.locator(`#tower-invite-${DUEL}`)).toContainText('You won');
+  await expect(card).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('tower duel: nothing is announced when invitations are off', async ({ page }) => {
+  const server = { live: true, duels: [duel()] };
+  await openGames(page, server);
+  await page.evaluate(async () => (await import('./js/api.js')).api.setNotifyInvites(false));
+  await changed(page, 'INSERT', { challenger: SAM.id, opponent: 'me', status: 'open' });
+  await page.clock.runFor(2000);
+  await expect(page.locator('.game-invite-toast')).toHaveCount(0);
+});
+
+test('tower duel: finished duels can be removed, one by one or all at once', async ({ page }) => {
+  const over = (n, extra) => duel({ id: DUEL.replace('3', n), state: 'done', my_score: 12, their_score: 9, play_before: null, ...extra });
+  const server = { duels: [duel(), over('4'), over('5', { other: LOU }), over('6', { other: LOU })] };
+  await openGames(page, server);
+  const group = matches(page).locator('.duel-group', { hasText: 'Finished tower duels' });
+  await expect(group.locator('.duel')).toHaveCount(3);
+  await group.locator('.duel').first().getByRole('button', { name: 'Remove this duel from your list' }).click();
+  await expect(group.locator('.duel')).toHaveCount(2);
+
+  // Still gone after a reload, and a duel that ends later still shows.
+  await page.reload();
+  await page.getByRole('button', { name: 'Games', exact: true }).click();
+  await expect(group.locator('.duel')).toHaveCount(2);
+
+  await group.getByRole('button', { name: 'Clear history' }).click();
+  await expect(group.locator('.duel'), 'the first click only asks').toHaveCount(2);
+  await group.getByRole('button', { name: 'Click again to clear the history' }).click();
+  await expect(group).toHaveCount(0);
+  await expect(matches(page).locator('.duel-your_turn'), 'a duel to play stays').toHaveCount(1);
+
+  server.duels = [over('7'), ...server.duels];
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent('tower-duels-changed')));
+  await expect(group.locator('.duel')).toHaveCount(1);
 });
 
 test('tower duel: too late to send, declined and expired', async ({ page }) => {

@@ -21,6 +21,16 @@ async function details({ kind, id }) {
       who: { id: match.other.id, icon: match.other.avatar_icon, color: match.other.avatar_color },
     };
   }
+  if (kind === 'tower' || kind === 'tower-done') {
+    const done = kind === 'tower-done';
+    const tower = (await api.towerDuels()).duels.find((d) =>
+      d.id === id && (done ? d.challenger && d.state === 'done' : !d.challenger && d.state === 'your_turn' && !d.opened));
+    return tower && {
+      name: tower.other.display_name, game: 'Ticket Tower',
+      who: { id: tower.other.id, icon: tower.other.avatar_icon, color: tower.other.avatar_color },
+      ...(done ? { says: 'played your duel', action: 'See the result' } : null),
+    };
+  }
   const duel = (await api.myDuels()).find((d) => d.id === id && !d.challenger && d.state === 'your_turn');
   return duel && {
     name: duel.other.display_name, game: 'Quiz duel',
@@ -71,12 +81,12 @@ export function watchGameInvites(open) {
         onfocusin: updateTimer, onfocusout: () => queueMicrotask(updateTimer) },
       info.who ? avatar(info.who, 'sm') : h('span', { class: 'game-invite-icon' }, icon('gamepad-2')),
       h('div', { class: 'game-invite-copy' },
-        h('strong', {}, h('span', { translate: 'no' }, info.name), ' ', h('span', {}, 'invites you to play')),
+        h('strong', {}, h('span', { translate: 'no' }, info.name), ' ', h('span', {}, info.says ?? 'invites you to play')),
         h('div', { class: 'game-invite-detail' },
           h('span', { translate: invitation.kind === 'pick' ? 'no' : null }, info.game),
           info.time ? [' · ', h('span', {}, info.time)] : null),
         btn({
-          label: 'View invitation', small: true, onclick: () => {
+          label: info.action ?? 'View invitation', small: true, onclick: () => {
             open(invitation);
             dismiss();
           },

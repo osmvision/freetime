@@ -14,10 +14,13 @@ mod support;
 mod updates;
 
 fn main() {
+    // Before anything else reads or saves the history.
+    let state = commands::AppState::default();
+    *commands::lock(&state.history_repair) = freetime_core::history::History::repair();
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .manage(commands::AppState::default())
+        .manage(state)
         .setup(|app| {
             // Steam, YouTube and the weather load in the background while the window opens.
             commands::refresh_in_background(app.handle());
@@ -31,6 +34,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::bootstrap,
+            commands::history_notice,
             commands::online_status,
             commands::refresh,
             commands::suggest,

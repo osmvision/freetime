@@ -65,6 +65,8 @@ pub struct AppState {
     names: Mutex<HashMap<String, String>>,
     /// Invitations recently announced, keyed by their kind and id.
     announced_invites: Mutex<HashMap<(&'static str, String), Instant>>,
+    /// What was done about a damaged history file at startup, until the UI has told the user.
+    pub(crate) history_repair: Mutex<Option<freetime_core::history::Repair>>,
     /// Your own "free until" (RFC 3339), as last set or seen live. None = not free / unknown.
     my_free_until: Mutex<Option<String>>,
     /// Social notifications sent today: (day, how many, friends already told about).
@@ -1387,8 +1389,19 @@ fn on_live_event(app: &AppHandle, event: realtime::Event) {
                 let _ = app.emit("game-ranking-changed", "quiz-duel");
             }
         }
-        // No notification yet: it comes with the duel screens.
-        realtime::Event::TowerDuel { .. } => {
+        realtime::Event::TowerDuel { id, challenger, opponent, status, inserted } => {
+            // A friend challenged you, or answered your challenge: the one who answers already sees the result.
+            if notify_invites() {
+                if inserted && opponent == me && status == "open" && remember_invite(&state, "tower", &id) {
+                    show_game_invite(app, "tower", &id, || {
+                        let _ = app.notification().builder().title(format!("{} challenges you", friend_name(&state, &challenger))).body("Ticket Tower: one try, when you like").show();
+                    });
+                } else if !inserted && challenger == me && status == "done" && remember_invite(&state, "tower-done", &id) {
+                    show_game_invite(app, "tower-done", &id, || {
+                        let _ = app.notification().builder().title(format!("{} played your Ticket Tower duel", friend_name(&state, &opponent))).body("See who won").show();
+                    });
+                }
+            }
             let _ = app.emit("tower-duels-changed", ());
         }
         realtime::Event::Match { id, game, player_a, player_b, turn, status, b_moved, inserted } => {
@@ -1454,6 +1467,12 @@ pub fn watch_live(app: AppHandle) {
             &stop,
         );
     });
+}
+
+/// What was done about a damaged history file at startup. Told once.
+#[tauri::command]
+pub fn history_notice(state: State<'_, AppState>) -> Option<freetime_core::history::Repair> {
+    lock(&state.history_repair).take()
 }
 
 #[tauri::command]
