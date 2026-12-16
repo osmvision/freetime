@@ -282,7 +282,8 @@ export class TowerView {
 
   tornEdge(n, x) {
     const teeth = 8;
-    return Array.from({ length: teeth + 1 }, (_, i) => [x + (grain(n, i + 40) - 0.5) * 4.4, (i * this.row) / teeth]);
+    const bite = Math.min(4.4, this.row * 0.11);
+    return Array.from({ length: teeth + 1 }, (_, i) => [x + (grain(n, i + 40) - 0.5) * bite, (i * this.row) / teeth]);
   }
 
   /** A freetime ticket, `w` wide: navy head with its number, "Admit one", perforation, and a stub with bars. */
@@ -436,14 +437,15 @@ export class TowerView {
       const y = this.y(this.rise(10 * k));
       if (y < -10) break;
       if (y > this.h) continue;
-      g.globalAlpha = 0.3;
+      const clear = clamp((y - 84) / 24, 0, 1); // not under the score
+      g.globalAlpha = 0.3 * clear;
       g.fillRect(0, Math.round(y), 10, 1.5);
-      g.globalAlpha = 0.75;
+      g.globalAlpha = 0.75 * clear;
       g.fillText(String(10 * k), 14, y + 1.5);
     }
     if (this.best > 2) {
       const y = Math.round(this.y(this.rise(this.best)));
-      if (y > 0 && y < this.h) {
+      if (y > 84 && y < this.h) {
         g.globalAlpha = 0.8;
         g.strokeStyle = this.c['wall-ink'];
         g.lineWidth = 1.5;

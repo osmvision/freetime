@@ -153,7 +153,10 @@ little higher each time, and five in a row make the ticket wider again.
 
 - `desktop/ui/js/tower/logic.js`: pure rules with whole numbers and a fixed 60 steps per second. Input:
   the starting number and the list of presses. Output: the tower and the score. No drawing, no clock.
-- `desktop/ui/js/tower/screen.js`: canvas, sound and the shared `gameWindow()` frame.
+- `desktop/ui/js/tower/screen.js`: the clock, the keys, sound and the shared `gameWindow()` frame. `lastRun()` gives
+  the seed and the presses of the last solo round, for phase 4.
+- `desktop/ui/js/tower/draw.js`: the canvas. It reads the state of the rules and never changes it.
+- Score: one point for each ticket, two when it is perfect.
 - A round ends when you miss, or after 60 seconds.
 - **Modes**: solo, with your best score kept on the device, and **two players on one keyboard**, side by
   side with one key each.
@@ -296,6 +299,6 @@ on the resource's own page first, prefer MIT, ISC or CC0, and credit it. Do not 
 1. Phase 0: "Skip" keeps the stamp, **done** (#64). "Surprise me" and the web cache ship with phases 2 and 1.
 2. Phase 1: **in progress** (`stamp-it`).
 3. Phase 2: **in progress** (`departure-board`), then release 0.7.
-4. Phase 3: next, after the departure board (`ticket-tower`).
+4. Phase 3: **in progress** (`ticket-tower`): solo, slower speed and two players are ready to review.
 5. Phase 4: to do, then release 0.8.
 6. Phase 5: prototype, then decide.

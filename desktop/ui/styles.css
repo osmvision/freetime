@@ -10493,7 +10493,7 @@ body[data-view="messages"] .assistant-panel {
   --tw-dot: rgba(195, 177, 242, 0.17);
   --tw-paper: #f1eefa;
   --tw-paper-2: #ddd4f2;
-  --tw-head: #24356b;
+  --tw-head: #3a4f99; /* lighter than the navy of the page: its edge is what you aim at */
   --tw-line: rgba(5, 8, 20, 0.6);
   --tw-desk: #1a2850;
   --tw-accent: #8f66e8;
@@ -10519,6 +10519,14 @@ body[data-view="messages"] .assistant-panel {
 
 :root[data-theme="dark"][data-contrast="high"] .tower-canvas {
   --tw-stage: #000000;
+  --tw-head: #55555f;
+  --tw-line: #ffffff;
+  --tw-desk: #2b2b33;
+  --tw-accent: #7a3cf0;
+}
+
+:root[data-contrast="high"] .tower-seat {
+  border: 2px solid var(--line);
 }
 
 .tower {
@@ -10574,6 +10582,11 @@ body[data-view="messages"] .assistant-panel {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* the focus stays here for the whole round: the ring must show without shouting */
+.tower-seats:focus-visible {
+  outline-color: var(--purple);
+}
+
 .tower-seats.two {
   grid-template-columns: 1fr 1fr;
 }
@@ -10589,6 +10602,11 @@ body[data-view="messages"] .assistant-panel {
 
 .tower-seat.p0 { --player: var(--red); }
 .tower-seat.p1 { --player: var(--purple); }
+
+/* small red text needs a lighter red at night */
+:root[data-theme="dark"] :is(.tower-seat.p0, .tower-key-row.p0, .tower-verdict.p0, .tower-total .p0) {
+  --player: #ff6b70;
+}
 
 .tower-seats.two .tower-seat {
   border-top: 5px solid var(--player);
@@ -10642,6 +10660,7 @@ body[data-view="messages"] .assistant-panel {
 }
 
 .tower-who {
+  white-space: nowrap;
   display: grid;
   justify-items: start;
   gap: 6px;
@@ -10739,7 +10758,7 @@ body[data-view="messages"] .assistant-panel {
 }
 
 .tower-key-row.p0 {
-  color: var(--red);
+  color: var(--player, var(--red));
 }
 
 .tower-key-who {
@@ -10786,6 +10805,16 @@ body[data-view="messages"] .assistant-panel {
   text-align: center;
 }
 
+/* the round is over: only the tower and its score stay */
+.tower.over :is(.tower-clock, .tower-pips, .tower-who .tower-key) {
+  display: none;
+}
+
+.tower.over .tower-seats.two :is(.tower-hud, .tower-points) {
+  display: grid;
+  justify-items: start;
+}
+
 /* someone is still pressing to drop a ticket */
 .tower-result.fresh {
   pointer-events: none;
@@ -10799,7 +10828,7 @@ body[data-view="messages"] .assistant-panel {
 
 .tower-verdict.p0,
 .tower-total .p0 {
-  color: var(--red);
+  color: var(--player, var(--red));
 }
 
 .tower-verdict.p1,
@@ -10861,6 +10890,7 @@ body[data-view="messages"] .assistant-panel {
   display: grid;
   grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
   overflow: hidden;
+  margin-bottom: 22px;
   padding: 0;
 }
 

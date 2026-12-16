@@ -205,6 +205,7 @@ export function openTower({ players = 1, seed = null, onClose = null } = {}) {
     timers.clear();
     setPhase('ready');
     showHead();
+    showKeys();
     deal();
     say(solo ? 'One minute, one button' : 'One minute, one key each');
     showStart();
@@ -471,7 +472,7 @@ export function openTower({ players = 1, seed = null, onClose = null } = {}) {
       const best = bestTower(slow);
       const record = score > best.score;
       if (record) store.set(BEST, { ...store.get(BEST), [slow ? 'slow' : 'normal']: { score, height } });
-      say(`${ended === 'time' ? 'Time’s up!' : 'Missed!'} ${points(score)}`);
+      say(`${record ? 'New best!' : ended === 'time' ? 'Time’s up!' : 'Missed!'} ${points(score)}`);
       show = () => soloResult(state, record ? score : best.score, record);
     } else {
       const [a, b] = seats;
@@ -489,10 +490,10 @@ export function openTower({ players = 1, seed = null, onClose = null } = {}) {
   function soloResult({ score, height, perfects, ended }, best, record) {
     showHead();
     showResult(
-      h('h3', { class: 'tower-verdict' }, record ? 'New best!' : ended === 'time' ? 'A whole minute!' : 'Nice tower'),
+      h('h3', { class: 'tower-verdict' }, ended === 'time' ? 'A whole minute!' : height >= 10 ? 'Nice tower' : 'Round over'),
       h('p', { class: 'tower-total' }, h('strong', { translate: 'no' }, String(score)), ' ', h('span', {}, score === 1 ? 'point' : 'points')),
       h('p', { class: 'tower-detail' }, h('span', {}, tickets(height)), ' · ', h('span', {}, `${perfects} perfect`)),
-      h('p', { class: 'tower-detail' }, `Your best: ${best}`),
+      record ? null : h('p', { class: 'tower-detail' }, `Your best: ${best}`),
       'Speed',
       record ? { seat: seats[0], text: 'New best' } : null,
     );
