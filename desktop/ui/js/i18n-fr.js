@@ -1441,6 +1441,8 @@ export const exact = {
   'Opening the duel…': 'Ouverture du duel…',
   'The duel is open: you have 10 minutes to play it, from the Games page.': 'Le duel est ouvert : tu as 10 minutes pour le jouer, depuis la page Jeux.',
   'played first. You get exactly the same tickets.': 'a joué en premier. Tu auras exactement les mêmes tickets.',
+  'You scored': 'Tu as fait',
+  'The server can’t be reached. Check your connection and try again.': 'Le serveur ne répond pas. Vérifie ta connexion et réessaie.',
   'You have one try.': 'Tu as un seul essai.',
   'Once you open it, you have 10 minutes to play.': 'Une fois le duel ouvert, tu as 10 minutes pour jouer.',
   'Not now? It waits for you.': 'Pas maintenant ? Il t’attend.',

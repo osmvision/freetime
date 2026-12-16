@@ -50,6 +50,10 @@ const forget = (key) => setKept(kept().filter((r) => r.key !== key));
 /** Server answers that no second try can change. Anything else (no network, a busy server) is worth another try. */
 const FINAL = /latest duel round|too old to send|other rules|can’t be replayed|already played|duel is over|no such duel|only (challenge|play with) your friends/i;
 
+/** Why it failed, for the player. A cut connection is said in words, not in the browser's or the server's own terms. */
+const CUT = /^(network error|unreadable response|unexpected response)|failed to fetch|networkerror|load failed/i;
+const reason = (e) => (CUT.test(errText(e)) ? 'The server can’t be reached. Check your connection and try again.' : errText(e));
+
 // ---------------------------------------------------------------- what the server knows
 
 let available = false;
@@ -92,7 +96,7 @@ async function deliver(round) {
     forget(round.key);
     return answer;
   } catch (e) {
-    const message = errText(e);
+    const message = reason(e);
     if (/latest duel round|already played/i.test(message)) {
       const there = (await loadTowerDuels())?.find((d) => (challenge
         ? d.challenger && d.other.id === round.friend.id && d.my_score === round.score && Date.parse(d.created_at) > round.at - 60000
@@ -133,7 +137,7 @@ async function startRound(friend) {
     if (open.filter((d) => d.challenger).length >= 5) throw new Error('you have 5 tower duels waiting already: let your friends play first');
     round = await api.startTowerRound(RULES_VERSION);
   } catch (e) {
-    toast(errText(e), 'error', 6000);
+    toast(reason(e), 'error', 6000);
     return;
   } finally {
     starting = false;
@@ -264,7 +268,7 @@ function explain(duel) {
       answer(round);
     } catch (e) {
       fill(ui.status);
-      fill(problem, trouble(errText(e)));
+      fill(problem, trouble(reason(e)));
       go.disabled = false;
       changed();
     }
@@ -422,7 +426,7 @@ async function seeTowers(duel, button) {
     else if (runs.rules !== RULES_VERSION) toast('These towers were built with other rules.', 'info');
     else await openResult({ duelId: duel.id, friend: friendOf(duel.other), seed: runs.seed, mine: runs.mine, theirs: runs.theirs, record: duel.record });
   } catch (e) {
-    toast(errText(e), 'error', 6000);
+    toast(reason(e), 'error', 6000);
   }
   button.disabled = false;
 }
@@ -485,7 +489,7 @@ function unsentRow(round, reload) {
     state: 'your_turn',
     who: round.friend,
     line: h('span', {}, 'Not sent yet'),
-    detail: h('span', {}, h('span', {}, 'you scored'), ' ', h('span', { class: 'figures' }, String(round.score))),
+    detail: h('span', {}, h('span', {}, 'You scored'), ' ', h('span', { class: 'figures' }, String(round.score))),
     // Only a challenge can be thrown away: an answer is your one try.
     actions: [send, round.key === 'challenge' ? btn({ label: 'Throw away', kind: 'quiet', small: true, onclick: () => {
       forget(round.key);
@@ -506,7 +510,7 @@ function duelRow(d, reload) {
       try {
         answer(await openDuel(d));
       } catch (e) {
-        toast(errText(e), 'error', 6000);
+        toast(reason(e), 'error', 6000);
         reload();
       }
       open.disabled = false;
@@ -522,7 +526,7 @@ function duelRow(d, reload) {
     return row({
       ...base, side: when,
       line: h('span', {}, d.opened ? 'is playing' : 'hasn’t played yet'),
-      detail: h('span', {}, h('span', {}, 'you scored'), ' ', h('span', { class: 'figures' }, String(d.my_score))),
+      detail: h('span', {}, h('span', {}, 'You scored'), ' ', h('span', { class: 'figures' }, String(d.my_score))),
       actions: d.opened ? [] : [dropButton(d, 'Take back', reload)],
     });
   }
@@ -545,7 +549,7 @@ function dropButton(d, label, reload) {
     try {
       await api.dropTowerDuel(d.id);
     } catch (e) {
-      toast(errText(e), 'error', 6000);
+      toast(reason(e), 'error', 6000);
     }
     reload();
   } });

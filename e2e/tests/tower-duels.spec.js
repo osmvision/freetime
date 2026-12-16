@@ -87,7 +87,7 @@ async function signIn(page, server) {
     if (server.down[cmd] > 0) {
       server.down[cmd] -= 1;
       if (server.arrives) commands[cmd](args); // the request got there, only the answer was lost
-      return route.fulfill({ status: 502, json: { error: 'network error: the server could not be reached' } });
+      return route.fulfill({ status: 502, json: { error: 'network error: connection failed' } });
     }
     if (server.refuse?.[cmd]) return route.fulfill({ status: 400, json: { error: server.refuse[cmd] } });
     return route.fulfill({ json: { value: commands[cmd](args), patch: {} } });
@@ -265,7 +265,7 @@ test('tower duel: a cut connection keeps the round, which is sent again or found
   await page.clock.runFor(1500);
   const game = tower(page);
   await expect(game.locator('.tower-verdict')).toHaveText('Not sent yet');
-  await expect(game.locator('.tower-trouble')).toContainText('could not be reached');
+  await expect(game.locator('.tower-trouble')).toContainText('Check your connection');
   await game.getByRole('button', { name: 'Send again' }).click();
   await expect.poll(() => called(server, 'play_tower_duel').length).toBe(2);
   await page.clock.resume();
