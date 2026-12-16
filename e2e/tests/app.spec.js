@@ -270,6 +270,149 @@ test('every main page opens without an error', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+// "Surprise me": the departure board turns, locks onto the pick, then the ticket is issued.
+
+/** Answers every "surprise" only once `release()` is called, and keeps what was asked and drawn. */
+async function holdSurprise(page) {
+  const draws = [];
+  let release;
+  const released = new Promise((resolve) => { release = resolve; });
+  await page.route('**/api/invoke', async (route) => {
+    const body = route.request().postDataJSON();
+    if (body?.cmd !== 'surprise') return route.continue();
+    const draw = { req: body.args.req, title: null };
+    draws.push(draw);
+    await released;
+    const response = await route.fetch();
+    draw.title = (await response.json()).value.pick.title;
+    await route.fulfill({ response });
+  });
+  return { draws, release };
+}
+
+const board = (page) => page.locator('.departures');
+
+test('"Surprise me" turns the board, locks onto the pick and issues its ticket', async ({ page }) => {
+  const errors = trackErrors(page);
+  await openDiscover(page);
+  const { draws, release } = await holdSurprise(page);
+  await page.getByRole('button', { name: 'Surprise me' }).click();
+  await expect(board(page)).toBeVisible();
+  // Screen readers get the ticket, not the letters.
+  await expect(board(page)).toHaveAttribute('aria-hidden', 'true');
+  // What the board reads last, and how long it stays once the pick is there.
+  await page.evaluate(() => {
+    window.last = '';
+    const flaps = document.querySelector('.departures').children;
+    const look = () => {
+      if (!flaps[0].isConnected) return;
+      window.last = [...flaps].map((f) => f.textContent).join('').replace(/ +/g, ' ').trim();
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  release();
+  await expect(page.locator('.coupon')).toContainText('Surprise');
+  await expect(board(page)).toHaveCount(0);
+  expect(draws).toHaveLength(1);
+  expect(await page.evaluate(() => window.last)).toBe(draws[0].title.toUpperCase());
+  await expect(leadTitle(page)).toHaveText(draws[0].title);
+  // The keyboard stays on the button, ready for another draw.
+  await expect(page.getByRole('button', { name: 'Surprise me' })).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test('R draws a surprise for the chosen context, and Escape, Enter, R or a click skips the board', async ({ page }) => {
+  // A board that never locks by itself: only skipping can bring the ticket.
+  await page.addInitScript(() => {
+    const now = performance.now.bind(performance);
+    performance.now = () => (window.frozen ??= now());
+  });
+  await openDiscover(page);
+  await page.getByRole('button', { name: /^Budget/ }).click();
+  await page.locator('.menu').getByRole('button', { name: 'Free', exact: true }).click();
+  const { draws, release } = await holdSurprise(page);
+  await page.evaluate(() => document.activeElement.blur());
+
+  // Skipped before the pick arrives: the ticket shows as soon as it does.
+  await page.keyboard.press('r');
+  await expect(board(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(board(page)).toBeVisible();
+  release();
+  await expect(leadTitle(page)).toBeVisible();
+  expect(draws[0].req.budget).toBe('free');
+
+  // And after: each way goes straight to the ticket that was drawn, without another draw.
+  const ways = [() => page.keyboard.press('Enter'), () => page.keyboard.press(' '), () => page.keyboard.press('r'), () => board(page).click()];
+  for (const [i, skip] of ways.entries()) {
+    await page.keyboard.press('r');
+    await expect(board(page)).toBeVisible();
+    await expect.poll(() => draws[i + 1]?.title).toBeTruthy();
+    await skip();
+    await expect(board(page)).toHaveCount(0);
+    await expect(leadTitle(page)).toHaveText(draws[i + 1].title);
+  }
+  expect(draws).toHaveLength(ways.length + 1);
+});
+
+test('the board leaves the keys to a window opened over it, and gives way to a new choice', async ({ page }) => {
+  await openDiscover(page);
+  const { draws, release } = await holdSurprise(page);
+  await page.getByRole('button', { name: 'Surprise me' }).click();
+  await expect(board(page)).toBeVisible();
+
+  // Escape closes the menu; the board goes on.
+  await page.getByRole('button', { name: /^Time/ }).click();
+  await expect(page.locator('.menu')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.menu')).toHaveCount(0);
+  await expect(board(page)).toBeVisible();
+  // So does another page: nothing is skipped from there.
+  await page.keyboard.press('Alt+4');
+  await expect(page.locator('#view-discover')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Alt+1');
+  await expect(board(page)).toBeVisible();
+
+  // Another length of time: the draw no longer fits, so new picks take its place for good.
+  await page.getByRole('button', { name: /^Time/ }).click();
+  await page.locator('.menu').getByRole('button', { name: '2h', exact: true }).click();
+  await expect(board(page)).toHaveCount(0);
+  await expect(page.locator('.coupon')).toBeVisible();
+  const title = await leadTitle(page).textContent();
+  release();
+  await expect.poll(() => draws[0].title).toBeTruthy();
+  await expect(leadTitle(page)).toHaveText(title);
+  await expect(page.locator('.coupon')).toContainText('Admit one');
+});
+
+test('"Surprise me" without motion shows the ticket directly; a failed or empty draw says so', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openDiscover(page);
+  const { draws, release } = await holdSurprise(page);
+  await page.keyboard.press('r');
+  await expect.poll(() => draws.length).toBe(1);
+  await expect(board(page)).toHaveCount(0);
+  release();
+  await expect(page.locator('.coupon')).toContainText('Surprise');
+  await expect(leadTitle(page)).toHaveText(draws[0].title);
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.route('**/api/invoke', (route) =>
+    route.request().postDataJSON()?.cmd === 'surprise' ? route.fulfill({ status: 500, json: { error: 'No luck' } }) : route.fallback());
+  await page.keyboard.press('r');
+  await expect(page.locator('#toasts')).toContainText('No luck');
+  await expect(page.locator('.coupon')).toContainText('Admit one');
+  await expect(board(page)).toHaveCount(0);
+
+  await page.route('**/api/invoke', (route) =>
+    route.request().postDataJSON()?.cmd === 'surprise' ? route.fulfill({ json: { value: { pick: null, alternatives: [] }, patch: {} } }) : route.fallback());
+  await page.keyboard.press('r');
+  await expect(page.locator('#view-discover')).toContainText('Nothing fits right now');
+  await expect(board(page)).toHaveCount(0);
+});
+
 test('"Not this one" replaces the lead idea and asks why', async ({ page }) => {
   await openDiscover(page);
   const before = (await leadTitle(page).textContent()).trim();
