@@ -20,6 +20,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Docker Hub limits anonymous downloads by address, and GitHub's machines share theirs: it can answer 429.
+      # Google keeps a public copy of the common images. Docker asks it first, then Docker Hub.
+      - name: Download base images from a mirror first
+        run: |
+          [ -s /etc/docker/daemon.json ] || echo '{}' | sudo tee /etc/docker/daemon.json
+          jq '."registry-mirrors" = ["https://mirror.gcr.io"]' /etc/docker/daemon.json > "$RUNNER_TEMP/daemon.json"
+          sudo cp "$RUNNER_TEMP/daemon.json" /etc/docker/daemon.json
+          sudo systemctl restart docker
+          docker info --format '{{.RegistryConfig.Mirrors}}'
+
       - name: Build the image
         run: docker build -t freetime-web .
 
