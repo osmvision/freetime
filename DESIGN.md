@@ -177,7 +177,8 @@ Start only punches a small hole in the ticket. The stamp comes after "I'm done",
 - **Games of the day:** mini tickets two by two (Path, Zones, Guess the activity, Problem of the day), the number in figures, the play action outlined.
 - **Boards keep their material:** wood for draughts, chess and awalé, navy for Four in a row, Reversi and Ultimate tic-tac-toe, paper for Giant tic-tac-toe and Dots and boxes; where you may play is a small ring or a lavender grid, never a colour of its own.
 - **Marks are drawn:** crosses, rings, dots and checks are Lucide icons, never unicode glyphs.
-- **Motion:** a move slides, drops or pops once (`ui/js/play/fx.js`), under 300ms; nothing moves under reduced motion.
+- **Ticket Tower:** its panel on the Games page is a wide ticket: a round under way drawn by the game itself on the stub, then both actions outlined. Tickets are white paper in every theme (navy head with the number, purple ink, perforation, bars) and tear where they are cut; at night only the wall and the counter change, and the head gets lighter, because its edge is what you aim at. A perfect ticket keeps a purple head, or the player's colour when there are two. Colours are the `--tw-*` properties of `.tower-canvas`.
+- **Motion:** a move slides, drops or pops once (`ui/js/play/fx.js`), under 300ms; nothing moves under reduced motion. In Ticket Tower the sliding ticket stays, since it is the game; the shake, the falling pieces, the squash and the moving camera go.
 
 ## Do's and Don'ts
 
