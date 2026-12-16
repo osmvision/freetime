@@ -10,6 +10,7 @@ import { openCard, renderRanked } from './ranked.js';
 import { renderFeed } from './feed.js';
 import { renderMeet } from './meet.js';
 import { startDuel } from './games.js';
+import { challengeToTower, friendOf, loadTowerDuels } from './tower/duels.js';
 
 let tab = 'feed';
 
@@ -115,9 +116,9 @@ let streaks = {};
 
 async function onlineSection(box, ctx, inviteId) {
   fill(box, h('div', { class: 'ghost', style: 'height:200px;margin-bottom:18px' }));
-  let data, groups;
+  let data, groups, towers;
   try {
-    [data, groups] = await Promise.all([api.socialOverview(), api.friendGroups().catch(() => [])]);
+    [data, groups, towers] = await Promise.all([api.socialOverview(), api.friendGroups().catch(() => []), loadTowerDuels()]);
     streaks = await api.togetherStreaks().catch(() => ({}));
   } catch (e) {
     fill(box, h('div', { class: 'strip' }, icon('triangle-alert'), h('div', { class: 'strip-text' }, h('strong', {}, 'Could not load your friends'), h('span', {}, errText(e))), btn({ label: 'Try again', small: true, onclick: () => onlineSection(box, ctx) })));
@@ -165,6 +166,7 @@ async function onlineSection(box, ctx, inviteId) {
               btn({ label: `${f.display_name}’s card`, icon: 'trophy', small: true, square: true, onclick: () => openCard(f.user_id, ctx) }),
               btn({ label: 'Message', icon: 'message-circle', small: true, onclick: () => ctx.openChat(f.user_id) }),
               btn({ label: `Challenge ${f.display_name} to a quiz duel`, icon: 'swords', small: true, square: true, onclick: () => { ctx.goto('games'); startDuel(f.user_id, f.display_name, () => ctx.goto('games')); } }),
+              towers ? btn({ label: `Challenge ${f.display_name} to Ticket Tower`, icon: 'ticket', small: true, square: true, onclick: () => { ctx.goto('games'); challengeToTower(friendOf(f)); } }) : null,
               confirmBtn(`Remove ${f.display_name}`, 'user-x', () => act(api.unfriend(f.user_id), `${f.display_name} removed`, reload)),
               confirmBtn(`Block ${f.display_name}`, 'ban', () => act(api.blockUser(f.user_id), `${f.display_name} blocked`, reload)),
             ]),

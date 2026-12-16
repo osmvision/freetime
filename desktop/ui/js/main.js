@@ -322,6 +322,11 @@ async function start() {
   document.addEventListener('duel-played', () => gamesView.refreshDuelDot());
   // Games with friends: an open game window follows along; the list and the dot catch up.
   gamesView.refreshMatchDot();
+  // Ticket Tower duels: told by the server, or by a round just played or sent here.
+  const towersChanged = () => gamesView.refreshTowerDuels(views.games, ctx);
+  towersChanged();
+  await listen('tower-duels-changed', towersChanged);
+  document.addEventListener('tower-duels-changed', towersChanged);
   await listen('matches-changed', () => {
     document.dispatchEvent(new CustomEvent('matches-changed'));
     gamesView.refreshGameList(views.games, ctx, 'match');
