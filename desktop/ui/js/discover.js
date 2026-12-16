@@ -19,6 +19,7 @@ import {
   toast,
   wait,
 } from './dom.js';
+import { departureBoard } from './board.js';
 import { creditLine, photo, photoFor } from './photos.js';
 import { freeStrip, invitable, invitePanel } from './together.js';
 import { streakChip, weekStrip } from './recap.js';
@@ -72,6 +73,8 @@ const state = {
   stamping: false, // the stamping window is open
   hidden: new Set(), // voided during this session
   shuffled: new Set(), // already shown, skipped by "Other picks"
+  draw: null, // { board, over, end }: "Surprise me" is drawing; `over` resolves once it's done
+  draws: 0, // how many times it drew
   lead: null, // { c, el }: the ticket on top, for the S / N shortcuts and "Other picks"
   shownLead: null, // { c, el }: the ticket on top as shown, even once started (the automatic refresh keeps it)
   shown: [],
@@ -153,7 +156,7 @@ export function init(root, boot, context) {
     () => state.req.minutes,
     () => {
       renderContext();
-      if (state.results?.best && !state.loading) renderResults(state.results);
+      if (state.results?.best && !state.loading && !state.draw) renderResults(state.results);
     },
     (friends) => {
       renderPlayNow(els.playNow, friends, state.req);
@@ -265,6 +268,7 @@ function partOfDay() {
 
 function renderHead() {
   const sub = state.results?.summary ?? 'Finding the best way to spend it.';
+  els.surprise = btn({ label: 'Surprise me', icon: 'shuffle', small: true, onclick: surprise, title: 'A random idea that still fits (R)' });
   fill(
     els.head,
     h(
@@ -280,7 +284,7 @@ function renderHead() {
         'div',
         { class: 'head-actions' },
         btn({ label: 'Other picks', icon: 'refresh-cw', small: true, onclick: shuffle, title: 'Show other ideas for the same context (O)' }),
-        btn({ label: 'Surprise me', icon: 'shuffle', small: true, onclick: surprise, title: 'A random idea that still fits (R)' }),
+        els.surprise,
       ),
     ),
   );
@@ -563,18 +567,29 @@ document.addEventListener('pointerdown', (e) => {
   if (openMenu && !openMenu.wrap.contains(e.target)) closeMenu();
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && openMenu) closeMenu(true);
+  if (e.key !== 'Escape' || !openMenu) return;
+  closeMenu(true);
+  e.preventDefault(); // this Escape is used: it doesn't skip the departure board as well
 });
 
 // Single-key shortcuts on Discover: S starts the lead ticket, N passes it ("Not this one"),
 // O shows other picks, R draws a surprise. Never while typing, with a modifier, or under a dialog.
+// While the departure board turns, Enter, Space and Escape go straight to the result.
 document.addEventListener('keydown', (e) => {
-  if (e.altKey || e.ctrlKey || e.metaKey || e.repeat || e.isComposing) return;
-  if (!els.root || els.root.hidden || document.hidden || openMenu || state.loading) return;
+  // Enter held down on "Surprise me" presses it once, not again and again.
+  if (e.repeat && e.key === 'Enter' && e.target === els.surprise) e.preventDefault();
+  if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.repeat || e.isComposing) return;
+  if (!els.root || els.root.hidden || document.hidden || openMenu || (state.loading && !state.draw)) return;
   if (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable], [role="dialog"]')) return;
   if (document.querySelector('dialog[open], .quiz-backdrop, [aria-modal="true"]')) return;
   const lead = state.lead?.el?.isConnected ? state.lead : null;
+  // On a button or a link, Enter and Space keep their meaning ("Surprise me" pressed again skips too).
+  const onControl = e.target instanceof Element && e.target.closest('button, a, summary');
+  const skip = state.draw?.board && (e.key === 'Escape' || !onControl) ? state.draw.board.skip : null;
   const action = {
+    enter: skip,
+    ' ': skip,
+    escape: skip,
     s: lead && (() => start(lead.c, lead.el)),
     n: lead && (() => voidCoupon(lead.c, lead.el)),
     o: () => shuffle(),
@@ -911,20 +926,31 @@ function renderRate() {
 /**
  * Asks for picks and shows them. `keepLead` is for the automatic refresh, when the online sources
  * arrive: the user may be reading the ticket on top, so it stays put ("Other picks" is one tap
- * away), and a failed refresh leaves the page as it is.
+ * away), and a failed refresh leaves the page as it is. A ticket drawn by "Surprise me" in the
+ * meantime stays too.
  */
 async function runSuggest({ keepShuffle = false, quiet = false, keepLead = false, announce = null } = {}) {
+  if (state.draw && quiet) {
+    await state.draw.over;
+    keepLead = true;
+  } else {
+    cancelDraw();
+  }
   if (state.loading) {
     state.again = true;
     return;
   }
   state.loading = true;
+  const { draws } = state;
   if (!keepShuffle) state.shuffled.clear();
   if (!quiet || !state.results) renderLoading();
   let refreshAfter = false;
   try {
     const { party, mates } = partyForRequest();
-    const res = await api.suggest(state.req, [...state.hidden, ...state.shuffled], party, mates);
+    const res = await api.suggest(state.req, [...state.hidden, ...state.shuffled], party, mates).finally(async () => {
+      await state.draw?.over;
+      keepLead ||= draws !== state.draws;
+    });
     state.results = res;
     const kept = renderResults(res, { keepLead });
     renderHead();
@@ -1481,20 +1507,62 @@ function notesBlock(notes) {
 
 // ---------------------------------------------------------------- surprise
 
-/** A random idea that still fits, issued as today's ticket. */
+/** The ideas on screen, as they read there: they go past on the departure board. */
+function titlesOnScreen() {
+  const r = state.results;
+  const cards = [r?.best, ...(r?.groups ?? []).flatMap((g) => g.items)].filter(Boolean);
+  return cards.slice(0, 8).map((c) => t(c.title, true));
+}
+
+/** The height a ticket will have on the page. Measured out of sight, where nothing reads it aloud. */
+async function ticketHeight(ticket) {
+  const box = h('div', { class: 'ticket-measure', 'aria-hidden': 'true', vars: { '--width': `${els.results.clientWidth}px` } }, ticket);
+  els.root.append(box);
+  await null; // the translation (i18n.js) is done by now: French takes more room
+  const height = ticket.offsetHeight;
+  box.remove();
+  return height;
+}
+
+/** Drops the draw in progress: you asked for something else. */
+function cancelDraw() {
+  const { draw } = state;
+  state.draw = null;
+  draw?.board?.stop();
+  draw?.end();
+}
+
+/** A random idea that still fits, drawn on a departure board and issued as today's ticket. */
 async function surprise() {
+  // Pressed again while the board turns: straight to the result.
+  if (state.draw) return state.draw.board?.skip();
+  clearTimeout(state.timer); // a choice made just now is already in this request
+  const passing = titlesOnScreen();
+  const height = els.results.querySelector('.coupon')?.offsetHeight;
+  // The tickets are about to go: the keyboard waits on the button, not nowhere.
+  if ([els.results, els.rest].some((el) => el.contains(document.activeElement))) els.surprise.focus({ preventScroll: true });
+  const draw = { board: null };
+  draw.over = new Promise((resolve) => { draw.end = resolve; });
+  state.draw = draw;
+  state.draws += 1;
+  state.lead = state.shownLead = null;
   renderLoading();
+  if (!reducedMotion()) draw.board = departureBoard(els.results, passing, height);
+  const { top } = els.results.getBoundingClientRect();
+  if (top < 0 || top > window.innerHeight / 2) els.results.scrollIntoView(); // R, from further down the page
   try {
-    const started = performance.now();
-    const s = await api.surprise([...state.hidden]);
-    await wait(Math.max(0, 350 - (performance.now() - started)));
-    state.lead = state.shownLead = null;
+    const { party, mates } = partyForRequest();
+    const [s] = await Promise.all([api.surprise(state.req, [...state.hidden], party, mates), wait(350)]);
+    if (state.draw !== draw) return;
     if (!s.pick) {
-      els.rest.replaceChildren();
-      fill(els.results, emptyState({ icon: 'shuffle', title: 'Nothing left to draw', text: 'Every idea has been voided this session.' }));
+      renderResults({ best: null });
       return;
     }
     const lead = coupon(s.pick, { label: 'Surprise' });
+    if (draw.board) {
+      await draw.board.land(t(s.pick.title, true), await ticketHeight(lead));
+      if (state.draw !== draw) return;
+    }
     state.lead = state.shownLead = { c: s.pick, el: lead };
     fill(els.results, lead);
     fill(
@@ -1507,7 +1575,10 @@ async function surprise() {
         : null,
     );
   } catch (e) {
+    if (state.draw !== draw) return;
     toast(errText(e), 'error');
     runSuggest({ keepShuffle: true });
+  } finally {
+    if (state.draw === draw) cancelDraw();
   }
 }

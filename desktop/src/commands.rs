@@ -546,12 +546,20 @@ pub struct SurpriseView {
     alternatives: Vec<Card>,
 }
 
-/// One random pick among the best for right now, no questions asked.
+/// One random pick among the best for the free time, company and budget chosen on Discover.
+/// Without a request: what fits the time of day, like a first visit.
 #[tauri::command(async)]
-pub fn surprise(state: State<'_, AppState>, exclude: Vec<String>) -> Res<SurpriseView> {
+pub fn surprise(
+    state: State<'_, AppState>,
+    req: Option<Request>,
+    exclude: Vec<String>,
+    party: Option<Vec<String>>,
+    mates: Option<Vec<OnlineMate>>,
+) -> Res<SurpriseView> {
     let cfg = Config::load().map_err(err)?;
+    let req = req.unwrap_or_else(Request::for_now);
     let (online, _) = current_online(&state, ONLINE_WAIT);
-    let ranked = rank(&state, &cfg, &Request::for_now(), &online, &exclude, &[], &[]);
+    let ranked = rank(&state, &cfg, &req, &online, &exclude, &party.unwrap_or_default(), &mates.unwrap_or_default());
     let Some(i) = scoring::weighted_pick(&ranked, 6) else {
         return Ok(SurpriseView { pick: None, alternatives: Vec::new() });
     };

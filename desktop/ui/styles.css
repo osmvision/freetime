@@ -10460,3 +10460,57 @@ body[data-view="messages"] .assistant-panel {
 }
 
 /* ================================================================ end of stamp it yourself */
+
+/* ================================================================ departure board (js/board.js) */
+
+/* Split flaps on the navy of the ticket heads. The same height as the ticket it stands in for, so
+   nothing below moves when it arrives. */
+.departures {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--flap));
+  gap: 8px 4px;
+  align-content: start;
+  justify-content: center;
+  padding-top: 34px;
+  overflow: hidden;
+  border-radius: var(--r-ticket);
+  background: var(--navy);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  transition: height 0.3s var(--ease);
+}
+
+.flap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: var(--flap-height);
+  border-radius: 4px;
+  background: #060d22;
+  color: var(--on-navy);
+  font: 700 calc(var(--flap) * 1.25) / 1 var(--display);
+  white-space: pre;
+}
+
+/* the hinge */
+.flap::after {
+  content: "";
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 1px;
+  background: rgb(0 0 0 / 0.7);
+}
+
+/* The board is black there: the flaps stand out in grey. */
+:root[data-contrast="high"] .flap {
+  background: var(--navy-2);
+}
+
+/* where the next ticket is measured */
+.ticket-measure {
+  position: absolute;
+  width: var(--width);
+  visibility: hidden;
+}
+
+/* ================================================================ end of departure board */
