@@ -10479,6 +10479,7 @@ body[data-view="messages"] .assistant-panel {
   --tw-accent-ink: #ffffff;
   --tw-flash: #ffffff;
   --tw-wall-ink: var(--purple); /* written straight on the wall */
+  --tw-ghost: #d3c6ea;
   display: block;
   width: 100%;
   height: 100%;
@@ -10493,6 +10494,7 @@ body[data-view="messages"] .assistant-panel {
   --tw-dot: rgba(195, 177, 242, 0.17);
   --tw-paper: #f1eefa;
   --tw-paper-2: #ddd4f2;
+  --tw-ghost: #2c2a55;
   --tw-head: #3a4f99; /* lighter than the navy of the page: its edge is what you aim at */
   --tw-line: rgba(5, 8, 20, 0.6);
   --tw-desk: #1a2850;
@@ -10520,6 +10522,7 @@ body[data-view="messages"] .assistant-panel {
 :root[data-theme="dark"][data-contrast="high"] .tower-canvas {
   --tw-stage: #000000;
   --tw-head: #55555f;
+  --tw-ghost: #4a4560;
   --tw-line: #ffffff;
   --tw-desk: #2b2b33;
   --tw-accent: #7a3cf0;
@@ -10970,6 +10973,156 @@ body[data-view="messages"] .assistant-panel {
   .tower-total strong {
     font-size: 60px;
   }
+}
+
+/* ---- duels with a friend (js/tower/duels.js) */
+
+.tower-seats[hidden] {
+  display: none;
+}
+
+.tower-seats.still {
+  cursor: default;
+}
+
+/* the score to beat, across from yours */
+.tower-rival {
+  display: grid;
+  justify-items: end;
+  max-width: 45%;
+  color: var(--text-2);
+  font: 700 14px/1.15 var(--display);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.tower-rival-name {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tower-rival strong {
+  font: 700 30px/1 var(--figures);
+}
+
+.tower-seat.ahead .tower-rival strong {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+
+.tower.over .tower-rival {
+  display: none;
+}
+
+.tower-how.strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* before opening a duel: read in two seconds */
+.tower-note-window {
+  width: min(460px, calc(100vw - 32px));
+}
+
+.tower-note-window .game-status:empty {
+  display: none;
+}
+
+.tower-note {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.tower-note p {
+  margin: 0;
+}
+
+.tower-terms {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--lavender);
+  list-style: none;
+}
+
+.tower-terms li {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  gap: 2px 10px;
+}
+
+.tower-terms li > :nth-child(n + 3) {
+  grid-column: 2;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.tower-terms .icon {
+  width: 20px;
+  height: 20px;
+  color: var(--purple);
+}
+
+.tower-trouble {
+  display: grid;
+  grid-template-columns: 20px auto;
+  gap: 10px;
+  align-items: start;
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.tower-trouble span:last-child::first-letter {
+  text-transform: uppercase;
+}
+
+.tower-trouble .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.tower-record {
+  display: grid;
+  grid-template-columns: 18px auto;
+  align-items: center;
+  gap: 0 8px;
+  margin: 4px 0 0;
+  color: var(--text-2);
+  font-size: 14px;
+  text-align: left;
+}
+
+.tower-record[hidden] {
+  display: none;
+}
+
+.tower-record .icon {
+  grid-row: span 2;
+  width: 18px;
+  height: 18px;
+}
+
+.tower-record strong {
+  color: var(--text);
+}
+
+.tower-row-detail {
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.match .person-actions .btn {
+  min-height: 44px;
 }
 
 /* ================================================================ end of Ticket Tower */

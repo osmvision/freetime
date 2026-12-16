@@ -19,6 +19,9 @@ use std::{
 use tungstenite::{stream::MaybeTlsStream, Message as Frame, WebSocket};
 
 const TOPIC: &str = "realtime:freetime";
+/// Tower duels have their own channel: a channel that names a table the server doesn't have yet
+/// gets nothing at all, and messages must not depend on that.
+const TOWER_TOPIC: &str = "realtime:freetime-tower";
 const HEARTBEAT: Duration = Duration::from_secs(25);
 const READ_TIMEOUT: Duration = Duration::from_secs(2);
 
@@ -38,6 +41,8 @@ pub enum Event {
     Profile { id: String, display_name: String, free_until: Option<String> },
     /// A quiz duel you're in was created or changed (someone played, declined or cancelled).
     Duel { id: String, challenger: String, opponent: String, status: String, inserted: bool },
+    /// A Ticket Tower duel you're in was created or changed (opened, played, declined or cancelled).
+    TowerDuel { id: String, challenger: String, opponent: String, status: String, inserted: bool },
     /// A game you're in was started or moved on: whose turn it is now (0 = player_a), if anyone's.
     Match { id: String, game: String, player_a: String, player_b: String, turn: Option<i64>, status: String, b_moved: bool, inserted: bool },
 }
@@ -48,21 +53,34 @@ pub fn websocket_url() -> String {
 }
 
 pub fn join_frame(token: &str, r#ref: u64) -> String {
+    join(
+        TOPIC,
+        json!([
+            { "event": "INSERT", "schema": "public", "table": "messages" },
+            { "event": "UPDATE", "schema": "public", "table": "messages" },
+            { "event": "*", "schema": "public", "table": "invites" },
+            { "event": "UPDATE", "schema": "public", "table": "profiles" },
+            { "event": "*", "schema": "public", "table": "duels" },
+            { "event": "*", "schema": "public", "table": "matches" }
+        ]),
+        token,
+        r#ref,
+    )
+}
+
+pub fn tower_join_frame(token: &str, r#ref: u64) -> String {
+    join(TOWER_TOPIC, json!([{ "event": "*", "schema": "public", "table": "tower_duels" }]), token, r#ref)
+}
+
+fn join(topic: &str, changes: Value, token: &str, r#ref: u64) -> String {
     json!({
-        "topic": TOPIC,
+        "topic": topic,
         "event": "phx_join",
         "payload": {
             "config": {
                 "broadcast": { "self": false },
                 "presence": { "key": "" },
-                "postgres_changes": [
-                    { "event": "INSERT", "schema": "public", "table": "messages" },
-                    { "event": "UPDATE", "schema": "public", "table": "messages" },
-                    { "event": "*", "schema": "public", "table": "invites" },
-                    { "event": "UPDATE", "schema": "public", "table": "profiles" },
-                    { "event": "*", "schema": "public", "table": "duels" },
-                    { "event": "*", "schema": "public", "table": "matches" }
-                ],
+                "postgres_changes": changes,
                 "private": false
             },
             "access_token": token
@@ -77,8 +95,8 @@ pub fn heartbeat_frame(r#ref: u64) -> String {
     json!({ "topic": "phoenix", "event": "heartbeat", "payload": {}, "ref": r#ref.to_string() }).to_string()
 }
 
-pub fn token_frame(token: &str, r#ref: u64) -> String {
-    json!({ "topic": TOPIC, "event": "access_token", "payload": { "access_token": token }, "ref": r#ref.to_string() }).to_string()
+pub fn token_frame(topic: &str, token: &str, r#ref: u64) -> String {
+    json!({ "topic": topic, "event": "access_token", "payload": { "access_token": token }, "ref": r#ref.to_string() }).to_string()
 }
 
 /// Reads one frame from the server. Only well-formed changes of the subscribed tables come out.
@@ -133,6 +151,13 @@ pub fn parse(text: &str) -> Option<Event> {
             status: text_of("status")?,
             inserted: kind == "INSERT",
         }),
+        ("tower_duels", kind @ ("INSERT" | "UPDATE")) => Some(Event::TowerDuel {
+            id: text_of("id")?,
+            challenger: text_of("challenger")?,
+            opponent: text_of("opponent")?,
+            status: text_of("status")?,
+            inserted: kind == "INSERT",
+        }),
         ("matches", kind @ ("INSERT" | "UPDATE")) => Some(Event::Match {
             id: text_of("id")?,
             game: text_of("game")?,
@@ -157,12 +182,18 @@ fn set_read_timeout(ws: &mut WebSocket<MaybeTlsStream<TcpStream>>, t: Duration) 
 }
 
 /// One connection, until it drops, `stop` is set, or there is no token any more (signed out).
-fn session(token: &dyn Fn() -> Option<String>, on_event: &dyn Fn(Event), stop: &AtomicBool) -> Result<()> {
+fn session(token: &dyn Fn() -> Option<String>, tower_duels: &dyn Fn() -> bool, on_event: &dyn Fn(Event), stop: &AtomicBool) -> Result<()> {
     let mut current = token().ok_or_else(|| anyhow!("signed out"))?;
     let (mut ws, _) = tungstenite::connect(websocket_url()).map_err(|e| anyhow!("realtime: {e}"))?;
     set_read_timeout(&mut ws, READ_TIMEOUT);
     let mut r#ref = 1u64;
     ws.send(Frame::Text(join_frame(&current, r#ref).into()))?;
+    let mut topics = vec![TOPIC];
+    if tower_duels() {
+        r#ref += 1;
+        ws.send(Frame::Text(tower_join_frame(&current, r#ref).into()))?;
+        topics.push(TOWER_TOPIC);
+    }
     let mut last_beat = Instant::now();
     let mut last_token_check = Instant::now();
     loop {
@@ -181,8 +212,10 @@ fn session(token: &dyn Fn() -> Option<String>, on_event: &dyn Fn(Event), stop: &
             match token() {
                 Some(t) if t != current => {
                     current = t;
-                    r#ref += 1;
-                    ws.send(Frame::Text(token_frame(&current, r#ref).into()))?;
+                    for topic in &topics {
+                        r#ref += 1;
+                        ws.send(Frame::Text(token_frame(topic, &current, r#ref).into()))?;
+                    }
                 }
                 Some(_) => {}
                 None => {
@@ -206,8 +239,9 @@ fn session(token: &dyn Fn() -> Option<String>, on_event: &dyn Fn(Event), stop: &
 }
 
 /// Keeps a live connection while `token()` gives a sign-in token, reconnecting with a growing
-/// pause (2 s up to 60 s) when it drops. Returns when `stop` is set.
-pub fn run(token: impl Fn() -> Option<String>, on_event: impl Fn(Event), stop: &AtomicBool) {
+/// pause (2 s up to 60 s) when it drops. Returns when `stop` is set. `tower_duels()` says, for each
+/// connection, whether the server has tower duels to follow.
+pub fn run(token: impl Fn() -> Option<String>, tower_duels: impl Fn() -> bool, on_event: impl Fn(Event), stop: &AtomicBool) {
     let mut pause = Duration::from_secs(2);
     while !stop.load(Ordering::Relaxed) {
         if token().is_none() {
@@ -215,7 +249,7 @@ pub fn run(token: impl Fn() -> Option<String>, on_event: impl Fn(Event), stop: &
             continue;
         }
         let started = Instant::now();
-        let result = session(&token, &on_event, stop);
+        let result = session(&token, &tower_duels, &on_event, stop);
         on_event(Event::Down);
         if result.is_ok() || started.elapsed() > Duration::from_secs(120) {
             pause = Duration::from_secs(2);
@@ -287,6 +321,20 @@ mod tests {
         assert_eq!(parse(frame), Some(Event::Duel { id: "d1".into(), challenger: "a".into(), opponent: "b".into(), status: "open".into(), inserted: true }));
         let done = frame.replace("INSERT", "UPDATE").replace("\"open\"", "\"done\"");
         assert_eq!(parse(&done), Some(Event::Duel { id: "d1".into(), challenger: "a".into(), opponent: "b".into(), status: "done".into(), inserted: false }));
+    }
+
+    #[test]
+    fn tower_duels_have_their_own_channel() {
+        // Older servers don't have the table: naming it here would cut everyone's messages.
+        assert!(!join_frame("TOKEN", 1).contains("tower"));
+        let join: Value = serde_json::from_str(&tower_join_frame("TOKEN", 2)).unwrap();
+        assert_eq!(join["topic"], "realtime:freetime-tower");
+        assert_eq!(join["payload"]["config"]["postgres_changes"], json!([{ "event": "*", "schema": "public", "table": "tower_duels" }]));
+        // Its join never counts as being live, accepted or refused.
+        let joined = r#"{"topic":"realtime:freetime-tower","event":"phx_reply","payload":{"status":"ok","response":{"postgres_changes":[{"id":1}]}},"ref":"2"}"#;
+        assert_eq!(parse(joined), None);
+        let frame = r#"{"topic":"realtime:freetime-tower","event":"postgres_changes","payload":{"data":{"table":"tower_duels","type":"INSERT","record":{"id":"t1","challenger":"a","opponent":"b","rules":1,"status":"open","challenger_score":null,"opponent_score":null,"opened_at":null}}}}"#;
+        assert_eq!(parse(frame), Some(Event::TowerDuel { id: "t1".into(), challenger: "a".into(), opponent: "b".into(), status: "open".into(), inserted: true }));
     }
 
     #[test]

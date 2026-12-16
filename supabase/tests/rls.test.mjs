@@ -6,6 +6,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { before, test } from 'node:test';
 import { GameError, handle } from '../functions/games/handler.js';
+import { DuelError, handle as handleTower } from '../functions/tower-duels/handler.js';
+import { RULES_VERSION, newTower, simulate, step as towerStep } from '../functions/tower-duels/logic.js';
 
 const here = import.meta.dirname;
 const migrations = join(here, '..', 'migrations');
@@ -2068,4 +2070,417 @@ test('live games: a clock each, free first moves, a loss on time, a flag, and pr
     const data = (await step(ALICE, (q) => q.one('select public.export_my_data() as d'))).d;
     assert.equal(data.game_presence.length, 1);
   });
+});
+
+// ---------------------------------------------------------------- tower duels
+
+/** Calls the tower-duels Edge Function's handler as `user`; returns its answer or { status, code }. */
+async function tower(user, body) {
+  try {
+    return await handleTower(serviceDb, user, body);
+  } catch (e) {
+    if (e instanceof DuelError) return { status: e.status, code: e.code, message: e.message };
+    throw e;
+  }
+}
+
+/** A round that drops `tickets` tickets within `slack` units of the top, then misses nothing on purpose. */
+function towerRound(seed, tickets, slack = 400) {
+  const s = newTower(seed);
+  const presses = [];
+  while (!s.ended) {
+    const top = s.tickets[s.height];
+    const press = s.height < tickets && s.slide.age >= 18 && Math.abs(s.slide.x - top.x) <= slack;
+    if (press) presses.push(s.tick);
+    towerStep(s, press);
+  }
+  return presses;
+}
+
+/** One refusal per step: `fails` also undoes the sign-in, so a second one would run as the owner. */
+const refused = (step, who, sql, params, pattern = /permission denied/) => step(who, (q) => fails(q.rows(sql, params), pattern));
+
+const myTowerDuels = (step, who) => step(who, async (q) => (await q.one('select public.my_tower_duels() as d')).d);
+
+/** A round started by the server, played and sent: the new duel's id, with the round. */
+async function sendTower(from, to, tickets = 6) {
+  const { seed } = await tower(from, { action: 'begin', rules: RULES_VERSION });
+  const presses = towerRound(seed, tickets);
+  const made = await tower(from, { action: 'create', opponent: to, seed, rules: RULES_VERSION, presses });
+  return { seed, presses, ...made };
+}
+
+test('tower duels: the whole flow, scored by the server, then a rematch', async () => {
+  await withPeople(async ({ step }) => {
+    await befriend(ALICE, BOB);
+    const sent = await sendTower(ALICE, BOB, 6);
+    assert.equal(sent.score, simulate(sent.seed, sent.presses).score);
+    assert.ok(sent.score > 0);
+
+    let [mine] = await myTowerDuels(step, ALICE);
+    assert.equal(mine.state, 'waiting');
+    assert.equal(mine.my_score, sent.score);
+    assert.equal(mine.their_score, null);
+    let [his] = await myTowerDuels(step, BOB);
+    assert.equal(his.state, 'your_turn');
+    assert.equal(his.rules, RULES_VERSION);
+    assert.equal(his.other.id, ALICE);
+
+    // Opening gives exactly the same run, with the ghost and the score to beat.
+    const open = await tower(BOB, { action: 'open', duel: sent.id, rules: RULES_VERSION });
+    assert.deepEqual([open.seed, open.ghost, open.score_to_beat], [sent.seed, sent.presses, sent.score]);
+    // Again after a restart of the app: the same answer, and no extra time.
+    assert.deepEqual(await tower(BOB, { action: 'open', duel: sent.id, rules: RULES_VERSION }), open);
+
+    const presses = towerRound(open.seed, 9);
+    const played = await tower(BOB, { action: 'play', duel: sent.id, presses });
+    assert.deepEqual(played, { ...scoreOf(open.seed, presses), their_score: sent.score, status: 'done' });
+    assert.ok(played.score > sent.score);
+
+    [mine] = await myTowerDuels(step, ALICE);
+    assert.deepEqual([mine.state, mine.my_score, mine.their_score], ['done', sent.score, played.score]);
+    assert.deepEqual(mine.record, { wins: 0, draws: 0, losses: 1 });
+    [his] = await myTowerDuels(step, BOB);
+    assert.deepEqual([his.my_score, his.their_score], [played.score, sent.score]);
+    assert.deepEqual(his.record, { wins: 1, draws: 0, losses: 0 });
+
+    // Both towers can then be shown, to both players.
+    const runs = await step(ALICE, async (q) => (await q.one('select public.tower_duel_runs($1) as r', [sent.id])).r);
+    assert.equal(runs.seed, sent.seed);
+    assert.deepEqual(runs.mine, { presses: sent.presses, ...scoreOf(sent.seed, sent.presses) });
+    assert.deepEqual(runs.theirs, { presses, ...scoreOf(sent.seed, presses) });
+
+    // Rematch, the other way round.
+    const again = await sendTower(BOB, ALICE, 3);
+    assert.ok(again.id);
+    assert.equal((await myTowerDuels(step, ALICE))[0].state, 'your_turn');
+  });
+});
+
+function scoreOf(seed, presses) {
+  const { score, height, perfects } = simulate(seed, presses);
+  return { score, height, perfects };
+}
+
+test('tower duels: before opening, the friend sees no score, seed or run; a stranger sees nothing ever', async () => {
+  await withPeople(async ({ step }) => {
+    await befriend(ALICE, BOB);
+    await befriend(BOB, CAROL);
+    const sent = await sendTower(ALICE, BOB);
+
+    // What Bob can read: the list, the row (as the live updates carry it) and his export.
+    const [listed] = await myTowerDuels(step, BOB);
+    const row = await step(BOB, (q) => q.one('select * from public.tower_duels where id = $1', [sent.id]));
+    const exported = await step(BOB, async (q) => (await q.one('select public.export_my_data() as d')).d.tower_duels[0]);
+    assert.deepEqual([listed.my_score, listed.their_score], [null, null]);
+    assert.deepEqual([row.challenger_score, row.opponent_score], [null, null]);
+    assert.deepEqual(Object.keys(row).sort(), ['challenger', 'challenger_score', 'created_at', 'finished_at', 'id', 'opened_at', 'opponent', 'opponent_score', 'rules', 'status']);
+    assert.deepEqual([exported.your_round, exported.their_score], [null, null]);
+    for (const seen of [listed, row, exported]) assert.ok(!JSON.stringify(seen).includes(String(sent.seed)));
+    assert.equal(await step(BOB, async (q) => (await q.one('select public.tower_duel_runs($1) as r', [sent.id])).r), null);
+
+    const check = async () => {
+      for (const who of [ALICE, BOB, CAROL]) {
+        for (const table of ['tower_runs', 'tower_rounds']) await refused(step, who, `select * from public.${table}`);
+      }
+      assert.deepEqual(await myTowerDuels(step, CAROL), []);
+      assert.equal((await step(CAROL, (q) => q.rows('select * from public.tower_duels'))).length, 0);
+      assert.equal(await step(CAROL, async (q) => (await q.one('select public.tower_duel_runs($1) as r', [sent.id])).r), null);
+      assert.equal((await tower(CAROL, { action: 'open', duel: sent.id, rules: RULES_VERSION })).code, 'not_found');
+      assert.equal((await tower(CAROL, { action: 'play', duel: sent.id, presses: [] })).code, 'not_found');
+      await refused(step, CAROL, 'select public.drop_tower_duel($1)', [sent.id], /no such duel/);
+      await refused(step, null, 'select * from public.tower_duels');
+      await refused(step, null, 'select public.my_tower_duels()');
+      await refused(step, null, 'select public.tower_duel_runs($1)', [sent.id]);
+    };
+    await check();
+
+    // While Bob plays, Alice doesn't see his round, and nobody got the scores yet.
+    await tower(BOB, { action: 'open', duel: sent.id, rules: RULES_VERSION });
+    assert.equal(await step(BOB, async (q) => (await q.one('select public.tower_duel_runs($1) as r', [sent.id])).r), null);
+    assert.equal((await step(ALICE, (q) => q.one('select challenger_score as s from public.tower_duels'))).s, null);
+    await tower(BOB, { action: 'play', duel: sent.id, presses: [] });
+    await check();
+  });
+});
+
+test('tower duels: nobody writes a score, a winner or a run directly', async () => {
+  await withPeople(async ({ step }) => {
+    await befriend(ALICE, BOB);
+    const sent = await sendTower(ALICE, BOB);
+    await tower(BOB, { action: 'open', duel: sent.id, rules: RULES_VERSION });
+    for (const who of [ALICE, BOB, CAROL]) {
+      for (const [sql, params] of [
+        ["update public.tower_duels set status = 'done', challenger_score = 0, opponent_score = 99", []],
+        ['delete from public.tower_duels', []],
+        ['insert into public.tower_duels (challenger, opponent, rules) values ($1, $2, 1)', [who, who === BOB ? ALICE : BOB]],
+        ["insert into public.tower_runs (duel_id, user_id, seed, presses, score, height, perfects) values ($1, $2, 1, '[]', 99, 9, 9)", [sent.id, who]],
+        ['update public.tower_runs set score = 99', []],
+        ['insert into public.tower_rounds (user_id, seed, rules) values ($1, 1, 1)', [who]],
+        ['select public.tower_round_begin($1, 1)', [who]],
+        ["select public.tower_duel_create($1, $2, 1, 1, '[]', 99, 9, 9)", [who, BOB]],
+        ['select public.tower_duel_open($1, $2, 1)', [BOB, sent.id]],
+        ['select public.tower_duel_load($1, $2)', [BOB, sent.id]],
+        ["select public.tower_duel_play($1, $2, '[]', 99, 9, 9)", [BOB, sent.id]],
+        ['select private.tower_turn($1, $2)', [BOB, sent.id]],
+      ]) {
+        await refused(step, who, sql, params);
+      }
+    }
+    assert.equal((await db.query('select status from public.tower_duels')).rows[0].status, 'open');
+  });
+});
+
+test('tower duels: the seed comes from the server, for your latest round, once and soon', async () => {
+  await withPeople(async () => {
+    await befriend(ALICE, BOB);
+    const create = (seed, presses = []) => tower(ALICE, { action: 'create', opponent: BOB, seed, rules: RULES_VERSION, presses });
+    // A seed of your own choice, or somebody else's.
+    assert.match((await create(1)).message, /latest duel round/);
+    const bobs = await tower(BOB, { action: 'begin', rules: RULES_VERSION });
+    assert.match((await create(bobs.seed)).message, /latest duel round/);
+    // An earlier round, once a new one is started.
+    const old = await tower(ALICE, { action: 'begin', rules: RULES_VERSION });
+    const latest = await tower(ALICE, { action: 'begin', rules: RULES_VERSION });
+    assert.match((await create(old.seed)).message, /latest duel round/);
+    // Too late.
+    await db.query("update public.tower_rounds set created_at = now() - interval '16 minutes' where user_id = $1", [ALICE]);
+    assert.match((await create(latest.seed)).message, /too old/);
+    // Twice with the same round.
+    const sent = await sendTower(ALICE, BOB);
+    await db.query("update public.tower_duels set status = 'cancelled', finished_at = now()");
+    assert.match((await create(sent.seed, sent.presses)).message, /latest duel round/);
+    // 30 rounds a day.
+    for (let i = 0; i < 40; i++) await tower(ALICE, { action: 'begin', rules: RULES_VERSION });
+    const stopped = await tower(ALICE, { action: 'begin', rules: RULES_VERSION });
+    assert.deepEqual([stopped.status, stopped.code], [429, 'too_many']);
+    assert.equal((await db.query('select count(*)::int as n from public.tower_rounds where user_id = $1', [ALICE])).rows[0].n, 30);
+    await db.query("update public.tower_rounds set created_at = now() - interval '25 hours'");
+    assert.ok(Number.isInteger((await tower(ALICE, { action: 'begin', rules: RULES_VERSION })).seed));
+  });
+});
+
+test('tower duels: a tampered, too long, unsorted or late run is refused, and playing twice too', async () => {
+  await withPeople(async ({ step }) => {
+    await befriend(ALICE, BOB);
+    const sent = await sendTower(ALICE, BOB);
+    const play = (presses, extra = {}) => tower(BOB, { action: 'play', duel: sent.id, presses, ...extra });
+    assert.match((await play([])).message, /open this duel/);
+    await tower(BOB, { action: 'open', duel: sent.id, rules: RULES_VERSION });
+
+    const good = towerRound(sent.seed, 4);
+    // A first ticket dropped at its very edge misses: the round ends there.
+    const missed = Array.from({ length: 40 }, (_, i) => 18 + i).find((t) => simulate(sent.seed, [t]).ended === 'miss');
+    assert.ok(missed, 'a drop at the edge misses');
+    for (const bad of [
+      null, 'abc', { 0: 18 }, [1.5], ['18'], [null], [-1], [3600], [1e99], [20, 20], [...good].reverse(),
+      Array.from({ length: 201 }, (_, i) => i * 17),
+      [missed, missed + 40], // a press after the end
+    ]) {
+      const r = await play(bad);
+      assert.deepEqual([r.status, r.code], [422, 'illegal'], JSON.stringify(bad)?.slice(0, 40));
+    }
+    // Nothing was saved, and a score sent along is ignored.
+    assert.equal((await db.query('select count(*)::int as n from public.tower_runs')).rows[0].n, 1);
+    const r = await play(good, { score: 9999, seed: 1, p_score: 9999 });
+    assert.equal(r.score, simulate(sent.seed, good).score);
+
+    for (const who of [ALICE, BOB]) {
+      const twice = await tower(who, { action: 'play', duel: sent.id, presses: good });
+      assert.deepEqual([twice.status, twice.code], [409, 'already']);
+    }
+    assert.equal((await tower(BOB, { action: 'open', duel: sent.id, rules: RULES_VERSION })).code, 'already');
+
+    // Late: 10 minutes after opening.
+    const next = await sendTower(ALICE, BOB);
+    await tower(BOB, { action: 'open', duel: next.id, rules: RULES_VERSION });
+    await db.query("update public.tower_duels set opened_at = now() - interval '11 minutes' where id = $1", [next.id]);
+    for (const action of ['play', 'open']) {
+      assert.equal((await tower(BOB, { action, duel: next.id, rules: RULES_VERSION, presses: [] })).code, 'over');
+    }
+    assert.equal((await myTowerDuels(step, BOB)).find((d) => d.id === next.id).state, 'expired');
+  });
+});
+
+test('tower duels: only friends, never across a block; one per pair, 5 at once', async () => {
+  await withPeople(async ({ step }) => {
+    assert.match((await sendTower(ALICE, BOB)).message, /only challenge your friends/);
+    assert.match((await sendTower(ALICE, ALICE)).message, /only challenge your friends/);
+    await befriend(ALICE, BOB);
+    const sent = await sendTower(ALICE, BOB);
+    assert.equal((await sendTower(ALICE, BOB)).code, 'already');
+    assert.equal((await sendTower(BOB, ALICE)).code, 'already');
+
+    for (let i = 0; i < 5; i++) {
+      const id = `00000000-0000-4000-9000-${String(i).padStart(12, '0')}`;
+      await db.query('insert into auth.users (id, email) values ($1, $2)', [id, `t${i}@test`]);
+      await befriend(ALICE, id);
+      const r = await sendTower(ALICE, id);
+      if (i < 4) assert.ok(r.id);
+      else assert.equal(r.code, 'too_many');
+    }
+
+    // No longer friends: the duel can't be opened, only dropped.
+    await db.exec('savepoint friends');
+    await db.query('delete from public.friendships where requester = $1 and addressee = $2', [ALICE, BOB]);
+    assert.match((await tower(BOB, { action: 'open', duel: sent.id, rules: RULES_VERSION })).message, /only play with your friends/);
+    await db.exec('rollback to savepoint friends');
+
+    // A block in the middle of the round.
+    await tower(BOB, { action: 'open', duel: sent.id, rules: RULES_VERSION });
+    await step(ALICE, (q) => q.rows('insert into public.blocks (blocker, blocked) values ($1, $2)', [ALICE, BOB]));
+    assert.equal((await tower(BOB, { action: 'play', duel: sent.id, presses: [] })).code, 'not_found');
+    assert.deepEqual(await myTowerDuels(step, BOB), []);
+    assert.ok((await myTowerDuels(step, ALICE)).every((d) => d.other.id !== BOB));
+    assert.match((await sendTower(BOB, ALICE)).message, /only challenge your friends/);
+  });
+});
+
+test('tower duels: declined, cancelled and expired', async () => {
+  await withPeople(async ({ step }) => {
+    await befriend(ALICE, BOB);
+    const status = async (id) => (await db.query('select status from public.tower_duels where id = $1', [id])).rows[0].status;
+    const drop = (who, id) => step(who, (q) => q.one('select public.drop_tower_duel($1)', [id]));
+    let { id } = await sendTower(ALICE, BOB);
+    await drop(BOB, id);
+    assert.equal(await status(id), 'declined');
+    assert.equal((await tower(BOB, { action: 'open', duel: id, rules: RULES_VERSION })).code, 'over');
+    ({ id } = await sendTower(ALICE, BOB));
+    await drop(ALICE, id);
+    assert.equal(await status(id), 'cancelled');
+
+    // Once opened, neither can drop it: the opponent has seen the score, or is playing.
+    ({ id } = await sendTower(ALICE, BOB));
+    await tower(BOB, { action: 'open', duel: id, rules: RULES_VERSION });
+    for (const who of [ALICE, BOB]) {
+      await refused(step, who, 'select public.drop_tower_duel($1)', [id], /can't be dropped/);
+    }
+    await tower(BOB, { action: 'play', duel: id, presses: [] });
+
+    // Nobody opened it for 7 days: over, and the pair can start again.
+    ({ id } = await sendTower(ALICE, BOB));
+    await db.query("update public.tower_duels set created_at = now() - interval '8 days' where id = $1", [id]);
+    assert.equal((await tower(BOB, { action: 'open', duel: id, rules: RULES_VERSION })).code, 'over');
+    assert.equal((await myTowerDuels(step, BOB)).find((d) => d.id === id).state, 'expired');
+    assert.ok((await sendTower(BOB, ALICE)).id);
+  });
+});
+
+test('tower duels: other rules versions are refused with a clear message', async () => {
+  await withPeople(async () => {
+    await befriend(ALICE, BOB);
+    const { id, seed } = await sendTower(ALICE, BOB);
+    for (const body of [{ action: 'begin' }, { action: 'create', opponent: BOB, seed, presses: [] }, { action: 'open', duel: id }]) {
+      assert.deepEqual(await tower(BOB, { ...body, rules: RULES_VERSION + 1 }), {
+        status: 409, code: 'rules', message: 'Duels don’t know this version of the game yet. Try again later.',
+      });
+      for (const rules of [undefined, '1', 0, 1.5]) assert.equal((await tower(BOB, { ...body, rules })).code, 'bad_request');
+    }
+    // A duel made with newer rules than this server replays (after a rollback): not opened, not played.
+    await db.query('update public.tower_duels set rules = $1', [RULES_VERSION + 1]);
+    assert.equal((await tower(BOB, { action: 'open', duel: id, rules: RULES_VERSION })).code, 'rules');
+    assert.equal((await db.query('select opened_at from public.tower_duels')).rows[0].opened_at, null);
+    await db.query('update public.tower_duels set opened_at = now()');
+    assert.equal((await tower(BOB, { action: 'play', duel: id, presses: [] })).code, 'rules');
+    for (const body of [null, 'x', {}, { action: 'cheat' }, { action: 'open', duel: 'x', rules: RULES_VERSION }, { action: 'play', duel: 7 }]) {
+      assert.equal((await tower(BOB, body)).code, 'bad_request');
+    }
+  });
+});
+
+test('tower duels: in your export, and deleted with either account', async () => {
+  await withPeople(async ({ step }) => {
+    await befriend(ALICE, BOB);
+    const sent = await sendTower(ALICE, BOB);
+    await tower(BOB, { action: 'open', duel: sent.id, rules: RULES_VERSION });
+    const presses = towerRound(sent.seed, 2);
+    const played = await tower(BOB, { action: 'play', duel: sent.id, presses });
+
+    const data = async (who) => (await step(who, (q) => q.one('select public.export_my_data() as d'))).d;
+    const mine = await data(ALICE);
+    assert.equal(mine.tower_duels.length, 1);
+    assert.deepEqual(mine.tower_duels[0].your_round.presses, sent.presses);
+    assert.equal(mine.tower_duels[0].their_score, played.score);
+    assert.ok(!JSON.stringify(mine).includes(JSON.stringify(presses)), 'never the other player’s presses');
+    assert.equal(mine.tower_rounds[0].seed, sent.seed);
+    assert.deepEqual(await data(CAROL).then((d) => [d.tower_duels, d.tower_rounds]), [[], []]);
+    await refused(step, null, 'select public.export_my_data()');
+
+    await step(ALICE, (q) => q.one('select public.delete_my_account()'));
+    for (const table of ['tower_duels', 'tower_runs']) {
+      assert.equal((await db.query(`select count(*)::int as n from public.${table}`)).rows[0].n, 0, table);
+    }
+    assert.equal((await db.query('select count(*)::int as n from public.tower_rounds where user_id = $1', [ALICE])).rows[0].n, 0);
+    assert.deepEqual((await data(BOB)).tower_duels, []);
+  });
+});
+
+test('tower duels: the migration only adds, the export keeps everything, and the undo steps restore it all', async () => {
+  const file = '20261122120000_tower_duels.sql';
+  const old = new PGlite();
+  await old.exec(readFileSync(join(here, 'supabase-shim.sql'), 'utf8'));
+  for (const f of readdirSync(migrations).filter((f) => f.endsWith('.sql') && f < file).sort()) {
+    await old.exec(readFileSync(join(migrations, f), 'utf8'));
+  }
+  await old.query('insert into auth.users (id, email) values ($1, $3), ($2, $4)', [ALICE, BOB, 'a@test', 'b@test']);
+  await old.query("insert into public.friendships (requester, addressee, status) values ($1, $2, 'accepted')", [ALICE, BOB]);
+  await old.query("insert into public.duels (challenger, opponent, questions) values ($1, $2, '{q001,q011,q024,q032,q043}')", [ALICE, BOB]);
+
+  /** Every function, column, table, index, constraint, policy, trigger and right of the project, and every row. */
+  const snapshot = async () => {
+    const all = new Map();
+    const add = async (kind, sql) => {
+      for (const r of (await old.query(sql)).rows) all.set(`${kind} ${r.name}`, r.def);
+    };
+    const ours = "n.nspname in ('public', 'private')";
+    const functions = `from pg_proc p join pg_namespace n on n.oid = p.pronamespace where ${ours} and p.prokind = 'f'`;
+    await add('function', `select p.oid::regprocedure::text as name, pg_get_functiondef(p.oid) as def ${functions}`);
+    // The same object (oid), owner, grants, security mode, volatility, settings and answer.
+    await add('function rights', `select p.oid::regprocedure::text as name,
+      concat_ws('|', p.oid, p.proowner, p.proacl::text, p.prosecdef, p.provolatile, p.proconfig::text, p.prorettype) as def ${functions}`);
+    await add('column', `select c.oid::regclass::text || '.' || a.attname as name,
+      concat_ws('|', format_type(a.atttypid, a.atttypmod), a.attnotnull, pg_get_expr(d.adbin, d.adrelid), a.attacl::text) as def
+      from pg_attribute a join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace
+      left join pg_attrdef d on d.adrelid = c.oid and d.adnum = a.attnum
+      where ${ours} and a.attnum > 0 and not a.attisdropped and c.relkind in ('r', 'v')`);
+    await add('table', `select c.oid::regclass::text as name, concat_ws('|', c.relkind, c.relrowsecurity, c.relowner, c.relacl::text) as def
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace where ${ours} and c.relkind in ('r', 'v', 'i', 'S')`);
+    await add('constraint', `select c.conrelid::regclass::text || '.' || c.conname as name, pg_get_constraintdef(c.oid) as def
+      from pg_constraint c join pg_namespace n on n.oid = c.connamespace where ${ours}`);
+    await add('policy', "select tablename || '.' || policyname as name, concat_ws('|', cmd, roles::text, qual, with_check) as def from pg_policies");
+    await add('trigger', "select t.tgrelid::regclass::text || '.' || t.tgname as name, pg_get_triggerdef(t.oid) as def from pg_trigger t where not t.tgisinternal");
+    for (const { t } of (await old.query("select schemaname || '.' || tablename as t from pg_tables where schemaname in ('public', 'private', 'auth')")).rows) {
+      await add(`row of ${t}`, `select md5(x::text) as name, x::text as def from ${t} x`);
+    }
+    return all;
+  };
+  /** Alice's export, called as the app does. */
+  const exported = async () => {
+    await old.exec('begin; set local role authenticated');
+    await old.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: ALICE })]);
+    const { exported_at: _now, ...data } = (await old.query('select public.export_my_data() as d')).rows[0].d;
+    await old.exec('rollback');
+    return data;
+  };
+
+  const before = await snapshot();
+  const exportBefore = await exported();
+  assert.equal(exportBefore.quiz_duels.length, 1);
+  await old.exec(readFileSync(join(migrations, file), 'utf8'));
+  const after = await snapshot();
+  // One body changed, and nothing else: not even that function's identity, owner or grants.
+  assert.deepEqual([...before].filter(([k, def]) => after.get(k) !== def).map(([k]) => k), ['function export_my_data()']);
+  for (const k of after.keys()) if (!before.has(k)) assert.match(k, /tower/, k);
+  assert.deepEqual(await exported(), { ...exportBefore, tower_duels: [], tower_rounds: [] });
+
+  // The undo steps of the release document, as written there, with a duel in the tables.
+  await old.query('insert into public.tower_duels (challenger, opponent, rules) values ($1, $2, 1)', [ALICE, BOB]);
+  const undo = readFileSync(join(here, '../../docs/tower-duels-release.md'), 'utf8').match(/```sql\r?\n(-- undo[\s\S]*?)```/);
+  assert.ok(undo, 'the release document has its undo script');
+  await old.exec(undo[1]);
+  assert.deepEqual(Object.fromEntries(await snapshot()), Object.fromEntries(before));
+  assert.deepEqual(await exported(), exportBefore);
+  // And it can be applied again afterwards.
+  await old.exec(readFileSync(join(migrations, file), 'utf8'));
+  await old.close();
 });

@@ -450,3 +450,8 @@ verify_jwt = false
 # assistant), then every move with the shared rules (rules.js, copied from the app). No secrets.
 [functions.games]
 verify_jwt = false
+
+# Ticket Tower duels: checks the caller's session itself (verify_jwt off, like the games), then
+# replays every round with the shared rules (logic.js, copied from the app). No secrets.
+[functions.tower-duels]
+verify_jwt = false

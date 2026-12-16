@@ -6,6 +6,7 @@ import { api } from './api.js';
 import { avatar } from './avatars.js';
 import { btn, errText, fill, fmtMinutes, h, icon, toast } from './dom.js';
 import { GAME_INFO, challenge } from './play/screen.js';
+import { challengeToTower, friendOf, towerDuelsAvailable } from './tower/duels.js';
 
 const KEEP_MS = 5 * 60000;
 const SHOWN = 2;
@@ -115,6 +116,7 @@ async function card(f, req, invites, redraw) {
     ...view.picks.map((c) => ({ kind: 'steam', c })),
     // freetime's own games always work: you both have freetime.
     ...BUILT_IN.map((game) => ({ kind: 'built-in', game })),
+    ...(towerDuelsAvailable() ? [{ kind: 'built-in', game: 'tower' }] : []),
   ];
   const i = (turn.get(f.user_id) ?? 0) % options.length;
   const o = options[i];
@@ -153,7 +155,8 @@ async function card(f, req, invites, redraw) {
       h('div', { class: 'row play-now-actions' }, invite, options.length > 1 ? another : null),
     );
   }
-  const info = GAME_INFO[o.game];
+  const tower = o.game === 'tower';
+  const info = tower ? { name: 'Ticket Tower', icon: 'ticket' } : GAME_INFO[o.game];
   return h(
     'section',
     { class: 'play-now', 'aria-label': 'Shall we play now?' },
@@ -164,12 +167,12 @@ async function card(f, req, invites, redraw) {
       icon(info.icon),
       h('span', { class: 'play-now-label' }, view.picks.length ? 'Or in freetime:' : 'Best choice:'),
       h('span', { class: 'play-now-title' }, info.name),
-      h('span', { class: 'play-now-why' }, 'they accept from the invitation, then you play turn by turn'),
+      h('span', { class: 'play-now-why' }, tower ? 'you play a round now, they play the same one when they like' : 'they accept from the invitation, then you play turn by turn'),
     ),
     h(
       'div',
       { class: 'row play-now-actions' },
-      btn({ label: 'Challenge them', icon: 'swords', kind: 'primary', small: true, onclick: () => challenge(o.game, f) }),
+      btn({ label: 'Challenge them', icon: 'swords', kind: 'primary', small: true, onclick: () => (tower ? challengeToTower(friendOf(f)) : challenge(o.game, f)) }),
       another,
     ),
   );

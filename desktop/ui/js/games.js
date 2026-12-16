@@ -12,12 +12,14 @@ import { renderPuzzles } from './puzzles/screen.js';
 import { GAME_INFO, challenge, clockPicker, optionsPicker, playComputer, playOnline, savedClock, savedOptions } from './play/screen.js';
 import { board } from './play/boards.js';
 import { newGame, play } from './play/rules.js';
+import { challengeToTower, friendOf, loadTowerDuels, towerDuelsAvailable, towerRows, towerTurns } from './tower/duels.js';
 import { renderTower } from './tower/screen.js';
 
 const DAY = 86400000;
 
 let duelTurns = 0;
 let matchTurns = 0;
+let towerTurn = 0;
 
 /** Refreshes the menu dot from your duels (quietly: signed out or offline means no dot). */
 export async function refreshDuelDot() {
@@ -29,8 +31,15 @@ export async function refreshDuelDot() {
     duelTurns = 0;
     return null;
   } finally {
-    setDuelDot(duelTurns + matchTurns);
+    setDuelDot(duelTurns + matchTurns + towerTurn);
   }
+}
+
+/** Your Ticket Tower duels, or null when there are none to have (see tower/duels.js); counted in the same dot. */
+async function refreshTowerDot() {
+  const duels = await loadTowerDuels();
+  towerTurn = towerTurns(duels);
+  return duels;
 }
 
 /** The same for your games with friends. */
@@ -44,7 +53,7 @@ export async function refreshMatchDot() {
     matchTurns = 0;
     return null;
   } finally {
-    setDuelDot(duelTurns + matchTurns);
+    setDuelDot(duelTurns + matchTurns + towerTurn);
   }
 }
 
@@ -63,7 +72,7 @@ export async function render(root, ctx, { invitation } = {}) {
     quizBox, puzzlesBox, towerBox, matchesBox, gamesBox, duelsBox, rankingBox,
   );
   renderPuzzles(puzzlesBox);
-  renderTower(towerBox);
+  renderTower(towerBox, { ready: () => towerDuelsAvailable() || loadTowerDuels(), onclick: () => towerChallenge(ctx) });
   renderGameRanking(rankingBox, ctx);
   const reloadMatches = () => renderMatches(matchesBox, ctx);
   renderQuiz(quizBox, ctx);
@@ -75,6 +84,20 @@ export async function render(root, ctx, { invitation } = {}) {
     const row = document.getElementById(`${invitation.kind}-invite-${invitation.id}`);
     if (!root.hidden && row) row.focus();
   }
+}
+
+/** "Challenge a friend" on the Ticket Tower panel: a friend, then a round, then it's sent. */
+async function towerChallenge(ctx) {
+  const going = new Set(((await loadTowerDuels()) ?? []).filter((d) => ['your_turn', 'waiting'].includes(d.state)).map((d) => d.other.id));
+  pickFriend(ctx, 'Ticket Tower', (f) => challengeToTower(friendOf(f)), null, (f) => (going.has(f.user_id) ? 'A duel is already going' : null));
+}
+
+/** The menu dot for tower duels, without the page. */
+export async function refreshTowerDuels(root, ctx) {
+  const box = root.hidden ? null : root.querySelector('.matches');
+  if (box) await renderMatches(box, ctx);
+  else await refreshTowerDot();
+  setDuelDot(duelTurns + matchTurns + towerTurn);
 }
 
 export function refreshGameList(root, ctx, kind) {
@@ -170,22 +193,26 @@ async function renderMatches(box, ctx) {
     box.hidden = true;
     return;
   }
-  const list = await refreshMatchDot();
-  if (!list?.length) {
+  const reload = () => renderMatches(box, ctx);
+  const [matches, duels] = await Promise.all([refreshMatchDot(), refreshTowerDot()]);
+  setDuelDot(duelTurns + matchTurns + towerTurn);
+  const list = matches ?? [];
+  const towers = towerRows(duels, reload);
+  if (!list.length && !towers.turn.length && !towers.waiting.length && !towers.finished.length) {
     box.hidden = true;
     return;
   }
-  const reload = () => renderMatches(box, ctx);
   const groups = [
-    ['Your turn', list.filter((m) => m.phase === 'your_turn')],
-    ['Waiting for them', list.filter((m) => m.phase === 'waiting')],
-    ['Finished', list.filter((m) => m.phase === 'over')],
-  ].filter(([, items]) => items.length);
+    ['Your turn', list.filter((m) => m.phase === 'your_turn'), towers.turn],
+    ['Waiting for them', list.filter((m) => m.phase === 'waiting'), towers.waiting],
+    ['Finished', list.filter((m) => m.phase === 'over'), []],
+  ].filter(([, items, rows]) => items.length || rows.length);
   box.hidden = false;
   fill(
     box,
     h('div', { class: 'duels-head' }, h('div', {}, h('h2', {}, 'Your games with friends'), h('p', { class: 'hint' }, 'With your friends, turn by turn. A game nobody plays for 7 days ends.'))),
-    groups.map(([title, items]) => (title === 'Finished' ? finishedGroup(items, reload) : h('div', { class: 'duel-group' }, h('h3', { class: 'duel-group-title' }, title), h('ul', { class: 'duel-list' }, items.map((m) => matchRow(m, reload)))))),
+    groups.map(([title, items, rows]) => (title === 'Finished' ? finishedGroup(items, reload) : h('div', { class: 'duel-group' }, h('h3', { class: 'duel-group-title' }, title), h('ul', { class: 'duel-list' }, rows, items.map((m) => matchRow(m, reload)))))),
+    towers.finished.length ? finishedTowers(towers.finished, reload) : null,
   );
 }
 
@@ -230,6 +257,23 @@ function finishedGroup(items, reload) {
             reload();
           },
         })
+      : null,
+  );
+}
+
+/** Finished tower duels, apart: they leave the list by themselves after 30 days. */
+let towersAll = false;
+function finishedTowers(rows, reload) {
+  return h(
+    'div',
+    { class: 'duel-group' },
+    h('h3', { class: 'duel-group-title' }, 'Finished tower duels'),
+    h('ul', { class: 'duel-list' }, towersAll ? rows : rows.slice(0, 3)),
+    rows.length > 3
+      ? btn({ label: towersAll ? 'Show fewer' : `Show ${rows.length - 3} more`, icon: towersAll ? null : 'chevron-down', kind: 'quiet', small: true, onclick: () => {
+          towersAll = !towersAll;
+          reload();
+        } })
       : null,
   );
 }
@@ -438,8 +482,8 @@ async function playDuel(d, reload) {
   openQuiz({ questions }, () => {}, { duel: { id: d.id, ids: d.questions, other: d.other.display_name, theirScore: d.their_score, onClose: reload } });
 }
 
-/** The list of friends to challenge; `onPick(friend)` once one is chosen. */
-async function pickFriend(ctx, title, onPick, extra = null) {
+/** The list of friends to challenge; `onPick(friend)` once one is chosen. `taken(friend)`: why not this one, or null. */
+async function pickFriend(ctx, title, onPick, extra = null, taken = () => null) {
   let data;
   try {
     data = await api.socialOverview();
@@ -465,7 +509,7 @@ async function pickFriend(ctx, title, onPick, extra = null) {
             { class: 'duel' },
             avatar({ icon: f.avatar_icon, color: f.avatar_color, userId: f.user_id }),
             h('div', { class: 'duel-main' }, h('strong', { translate: 'no' }, f.display_name)),
-            h('div', { class: 'person-actions' }, btn({ label: 'Challenge', icon: 'swords', kind: 'primary', small: true, onclick: () => { close(); onPick(f); } })),
+            taken(f) ? h('span', { class: 'duel-when' }, taken(f)) : h('div', { class: 'person-actions' }, btn({ label: 'Challenge', icon: 'swords', kind: 'primary', small: true, onclick: () => { close(); onPick(f); } })),
           ),
         ),
       )
