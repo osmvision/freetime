@@ -90,6 +90,55 @@ pub struct Tuning {
     pub dismissals: Vec<Dismissal>,
 }
 
+/// The mark your own stamp left on a ticket: its centre as fractions of the photo, its tilt in
+/// degrees and how much ink it had (0 dry, 1 soaked). Same limits and defaults as
+/// desktop/ui/js/imprint.js. Reading one always cleans it, so a bad value never reaches the history.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(from = "RawImprint")]
+pub struct Imprint {
+    pub x: f64,
+    pub y: f64,
+    pub tilt: f64,
+    pub ink: f64,
+}
+
+/// An imprint as received: JSON writes NaN as null, and a number may be missing.
+#[derive(Deserialize)]
+struct RawImprint {
+    x: Option<f64>,
+    y: Option<f64>,
+    tilt: Option<f64>,
+    ink: Option<f64>,
+}
+
+impl From<RawImprint> for Imprint {
+    fn from(r: RawImprint) -> Imprint {
+        let n = |v: Option<f64>| v.unwrap_or(f64::NAN);
+        Imprint { x: n(r.x), y: n(r.y), tilt: n(r.tilt), ink: n(r.ink) }.clean()
+    }
+}
+
+impl Default for Imprint {
+    /// Where "stamp it for me" lands.
+    fn default() -> Imprint {
+        Imprint { x: 0.56, y: 0.52, tilt: -11.0, ink: 0.85 }
+    }
+}
+
+impl Imprint {
+    /// Within the limits; a value that isn't a finite number becomes the default one.
+    pub fn clean(self) -> Imprint {
+        let d = Imprint::default();
+        let within = |v: f64, min: f64, max: f64, fallback: f64| if v.is_finite() { v.clamp(min, max) } else { fallback };
+        Imprint {
+            x: within(self.x, 0.24, 0.76, d.x),
+            y: within(self.y, 0.24, 0.76, d.y),
+            tilt: within(self.tilt, -30.0, 30.0, d.tilt),
+            ink: within(self.ink, 0.0, 1.0, d.ink),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Entry {
     pub id: String,
@@ -107,13 +156,31 @@ pub struct Entry {
     /// Typical length of the pick, in minutes (absent in history written before it was kept).
     #[serde(default)]
     pub minutes: Option<u32>,
+    /// Stamped by hand ("I'm done"): really done, whatever is answered later. Stays on this device.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub imprint: Option<Imprint>,
 }
 
 impl Entry {
     /// Sets the answer to "how was it?": 1, -1, 0 (see `rating`), or None for "done, not rated".
+    /// A stamped pick was really done, so 0 means "not rated" there: the ticket is never lost.
     pub fn rate(&mut self, rating: Option<i8>) {
+        let rating = rating.filter(|&r| r != 0 || self.imprint.is_none());
         self.rating = rating.map(|r| r.clamp(-1, 1));
         self.skip_rating = rating.is_none();
+    }
+
+    /// Stamps the pick by hand. The first mark stays: returns false when there was already one.
+    pub fn stamp(&mut self, imprint: Imprint) -> bool {
+        if self.imprint.is_some() {
+            return false;
+        }
+        self.imprint = Some(imprint.clean());
+        // "Didn't do it" no longer holds; a pick not asked about yet is still asked.
+        if self.rating == Some(0) {
+            self.rate(Some(0));
+        }
+        true
     }
 }
 
@@ -242,6 +309,7 @@ impl History {
             rating: None,
             skip_rating: false,
             minutes: Some(((s.min_minutes + s.max_minutes) / 2).clamp(5, 240)),
+            imprint: None,
         });
         if self.entries.len() > MAX_ENTRIES {
             let extra = self.entries.len() - MAX_ENTRIES;
@@ -319,10 +387,16 @@ impl History {
         }
     }
 
-    /// What to carry to another device (rated picks and "not now" answers).
+    /// What to carry to another device (rated picks and "not now" answers). The marks of your
+    /// stamps say nothing about taste: they stay here.
     pub fn tuning(&self) -> Tuning {
         Tuning {
-            ratings: self.entries.iter().filter(|e| matches!(e.rating, Some(r) if r != 0)).cloned().collect(),
+            ratings: self
+                .entries
+                .iter()
+                .filter(|e| matches!(e.rating, Some(r) if r != 0))
+                .map(|e| Entry { imprint: None, ..e.clone() })
+                .collect(),
             dismissals: self.dismissals.clone(),
         }
     }
@@ -528,7 +602,7 @@ mod tests {
     use super::*;
 
     fn entry(id: &str, cat: Category, rating: Option<i8>, ts: i64) -> Entry {
-        Entry { id: id.into(), category: cat, title: id.into(), tags: vec!["cardio".into()], ts, rating, skip_rating: false, minutes: None }
+        Entry { id: id.into(), category: cat, title: id.into(), tags: vec!["cardio".into()], ts, rating, skip_rating: false, minutes: None, imprint: None }
     }
 
     fn at(y: i32, m: u32, d: u32, h: u32) -> chrono::DateTime<chrono::Local> {
@@ -701,5 +775,62 @@ mod tests {
         let h: History = serde_json::from_str(old).unwrap();
         assert!(h.passes.is_empty() && h.never.is_empty() && h.entries.len() == 1);
         assert!(h.entries[0].rating.is_none() && !h.entries[0].skip_rating);
+        assert!(h.entries[0].imprint.is_none());
+        assert!(!serde_json::to_string(&h).unwrap().contains("imprint"), "not written when there is none");
+    }
+
+    #[test]
+    fn an_imprint_survives_a_save() {
+        let mark = Imprint { x: 0.3, y: 0.71, tilt: 12.5, ink: 0.4 };
+        let mut h = History { entries: vec![entry("a", Category::Sport, None, 1)], ..Default::default() };
+        assert!(h.entries[0].stamp(mark));
+        assert_eq!(h.unrated(1, 0, 5), vec![0], "still asked how it was");
+        let back: History = serde_json::from_str(&serde_json::to_string(&h).unwrap()).unwrap();
+        assert_eq!(back.entries, h.entries);
+        assert_eq!(back.entries[0].imprint, Some(mark));
+    }
+
+    #[test]
+    fn imprints_stay_within_limits_and_never_hold_nan() {
+        let low = Imprint { x: -3.0, y: 0.0, tilt: -90.0, ink: -1.0 }.clean();
+        assert_eq!(low, Imprint { x: 0.24, y: 0.24, tilt: -30.0, ink: 0.0 });
+        let high = Imprint { x: 3.0, y: 1.0, tilt: 90.0, ink: 7.0 }.clean();
+        assert_eq!(high, Imprint { x: 0.76, y: 0.76, tilt: 30.0, ink: 1.0 });
+
+        let mut e = entry("a", Category::Sport, None, 1);
+        e.stamp(Imprint { x: f64::NAN, y: f64::INFINITY, tilt: f64::NEG_INFINITY, ink: f64::NAN });
+        assert_eq!(e.imprint, Some(Imprint::default()));
+
+        // From JSON too: null (how NaN is written), missing and out of range.
+        let read: Imprint = serde_json::from_str(r#"{"x":null,"tilt":400,"ink":0.5}"#).unwrap();
+        assert_eq!(read, Imprint { tilt: 30.0, ink: 0.5, ..Default::default() });
+    }
+
+    #[test]
+    fn a_stamped_pick_is_done_whatever_is_answered() {
+        let mut e = entry("a", Category::Sport, None, 1);
+        e.stamp(Imprint::default());
+        e.rate(Some(0));
+        assert_eq!((e.rating, e.skip_rating), (None, true), "done, not rated, not asked again");
+        e.rate(Some(-1));
+        assert_eq!((e.rating, e.skip_rating), (Some(-1), false), "a real answer still counts");
+
+        let mut e = entry("b", Category::Sport, Some(0), 1);
+        e.stamp(Imprint::default());
+        assert_eq!((e.rating, e.skip_rating), (None, true), "stamped after \"didn't do it\"");
+        let mut e = entry("c", Category::Sport, Some(1), 1);
+        e.stamp(Imprint::default());
+        assert_eq!(e.rating, Some(1));
+    }
+
+    #[test]
+    fn imprints_stay_on_this_device() {
+        let mut h = History { entries: vec![entry("a", Category::Sport, Some(1), 1)], ..Default::default() };
+        h.entries[0].stamp(Imprint::default());
+        let t = h.tuning();
+        assert!(t.ratings.len() == 1 && t.ratings[0].imprint.is_none());
+        assert!(!serde_json::to_string(&t).unwrap().contains("imprint"));
+        h.merge_tuning(t);
+        assert!(h.entries.len() == 1 && h.entries[0].imprint.is_some(), "loading it back keeps the mark");
     }
 }

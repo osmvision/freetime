@@ -195,11 +195,11 @@ fn ask_ratings(history: &mut History, min_age_secs: i64, limit: usize) -> Result
             .items(&["👍 Loved it", "👎 Not for me", "🤷 Didn't do it / skip"])
             .default(0)
             .interact()?;
-        history.entries[i].rating = Some(match choice {
+        history.entries[i].rate(Some(match choice {
             0 => 1,
             1 => -1,
             _ => 0,
-        });
+        }));
     }
     history.save()?;
     Ok(true)

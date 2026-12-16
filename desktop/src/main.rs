@@ -46,6 +46,7 @@ fn main() {
             commands::nearby_places,
             commands::open_link,
             commands::rate,
+            commands::stamp_pick,
             commands::get_history,
             commands::get_settings,
             commands::save_settings,
