@@ -2,6 +2,9 @@
 // player switches them on, in a game window or at the first stamp; the choice is kept on this device.
 
 const KEY = 'freetime.play.sound';
+const PITCHES = [1, 1.09, 0.94, 1.14, 0.98, 0.89, 1.05, 1.19, 0.92, 1.02];
+const SCALE = [392, 440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5];
+let thuds = 0;
 let ctx = null;
 
 export function soundOn() {
@@ -154,6 +157,25 @@ const SOUNDS = {
   },
   count: (a) => tone(a, { freq: 587, type: 'triangle', dur: 0.1, gain: 0.1 }),
   go: (a) => tone(a, { freq: 880, type: 'triangle', dur: 0.24, gain: 0.12 }),
+  // The paper town (js/town/). A piece lands with a thump that is never quite the same; its neighbours answer up a
+  // five-note scale, so any number of them sounds right. `at`: when, in seconds, since they answer in a wave.
+  place: (a, floor = 1) => {
+    const p = PITCHES[thuds++ % PITCHES.length] * (1 + (floor - 1) * 0.12);
+    tone(a, { freq: 165 * p, to: 52 * p, dur: 0.22, gain: 0.4 });
+    tone(a, { freq: 330 * p, to: 120 * p, type: 'triangle', dur: 0.07, gain: 0.14 });
+    noise(a, { dur: 0.06, gain: 0.2, freq: 1100 * p });
+    noise(a, { at: 0.05, dur: 0.13, gain: 0.05, freq: 3200 * p, type: 'bandpass' });
+  },
+  answer: (a, { n, at }) => {
+    const freq = SCALE[Math.min(n, SCALE.length - 1)];
+    tone(a, { freq, type: 'triangle', at, dur: 0.28, gain: 0.1 });
+    tone(a, { freq: freq * 2, at, dur: 0.13, gain: 0.03 });
+  },
+  away: (a) => {
+    noise(a, { dur: 0.16, gain: 0.1, freq: 2300, type: 'bandpass' });
+    tone(a, { freq: 120, to: 70, at: 0.08, dur: 0.1, gain: 0.12 });
+  },
+  light: (a, n = 0) => tone(a, { freq: 900 + ((n * 137) % 420), dur: 0.07, gain: 0.06 }),
   // The departure board (js/board.js). `flap` plays up to 18 times a second: a few dry ticks, never quite
   // the same, far below every other sound. `clack`: the last flaps fall into place.
   flap: (a) => {

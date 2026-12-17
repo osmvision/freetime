@@ -2,6 +2,10 @@
 // stateless and authenticates account calls using this browser's access token.
 const STORE = 'freetime.web.v1';
 const KEY_STORE = 'freetime.web.keys';
+// The paper town stays in this browser. Never move it under STORE: all of that is posted with every call.
+const TOWN_STORE = 'freetime.web.town.v1';
+const TOWN_BACKUP = `${TOWN_STORE}.bak`;
+const TOWN_DAMAGED = `${TOWN_STORE}.damaged`;
 const listeners = new Map();
 const controllers = new Map();
 let memory = {};
@@ -160,6 +164,46 @@ const MUTATIONS = new Set(['pick', 'pass_idea', 'hide_idea', 'unhide_idea', 'add
   'my_friend_code', 'add_friend', 'remove_friend', 'steam_import', 'steam_forget', 'set_share_library', 'set_notify_messages', 'set_notify_invites',
   'not_now', 'load_preferences']);
 
+/** The town's "file": the same promises as core/src/town.rs. None of it needs the server, or waits for it. */
+const TOWN = {
+  read_town: () => ({ town: localStorage.getItem(TOWN_STORE), backup: localStorage.getItem(TOWN_BACKUP) }),
+  write_town({ base, text }) {
+    JSON.parse(text); // throws rather than keep half a town
+    const last = localStorage.getItem(TOWN_STORE);
+    if (last !== base) return false;
+    if (last !== null && !whole(last)) TOWN.set_town_aside({ text: last });
+    else if (last !== null) {
+      try { localStorage.setItem(TOWN_BACKUP, last); } catch { /* storage full: the town itself matters more */ }
+    }
+    try { localStorage.setItem(TOWN_STORE, text); }
+    catch {
+      localStorage.removeItem(TOWN_BACKUP); // makes room; the last town is still in place
+      localStorage.setItem(TOWN_STORE, text);
+    }
+    return true;
+  },
+  set_town_aside({ text }) {
+    if (localStorage.getItem(TOWN_STORE) !== text) return false;
+    localStorage.setItem(TOWN_DAMAGED, text);
+    localStorage.removeItem(TOWN_STORE);
+    return true;
+  },
+  delete_town() {
+    for (const key of [TOWN_BACKUP, TOWN_STORE, TOWN_DAMAGED]) localStorage.removeItem(key);
+    return null;
+  },
+};
+
+function whole(text) {
+  try { JSON.parse(text); return true; } catch { return false; }
+}
+
+/** What "Export local data" saves: the state, and the town when there is one. */
+function localData() {
+  const town = localStorage.getItem(TOWN_STORE);
+  return town === null ? read() : { ...read(), town: whole(town) ? JSON.parse(town) : town };
+}
+
 /** Notifications and sharing, kept in this browser; the same shape as on the desktop. */
 function socialPrefs() {
   const c = read().config ?? {};
@@ -210,7 +254,7 @@ async function dispatch(cmd, args) {
   }
   if (cmd === 'live_status') return false; // Polling also covers reconnects and tab suspension.
   if (cmd === 'steam_scan') throw new Error('Enter your Steam profile and a Web API key to import your public library.');
-  if (cmd === 'open_data_dir') return download(read());
+  if (cmd === 'open_data_dir') return download(localData());
   if (cmd === 'update_status') return { current: 'Web', auto: true, available: null };
   if (cmd === 'check_update' || cmd === 'install_update') { await navigator.serviceWorker?.getRegistration().then((r) => r?.update()); return null; }
   if (cmd === 'set_auto_update') return;
@@ -276,6 +320,8 @@ async function dispatch(cmd, args) {
 }
 
 export async function invoke(cmd, args = {}) {
+  // One tab at a time, as each looks at the town before changing it.
+  if (TOWN[cmd]) return navigator.locks ? navigator.locks.request(TOWN_STORE, () => TOWN[cmd](args)) : TOWN[cmd](args);
   ready ??= initialize().catch((error) => { ready = null; throw error; });
   await ready;
   if (MUTATIONS.has(cmd)) return serialized(() => dispatch(cmd, args));

@@ -14,6 +14,7 @@ use freetime_core::{
     quiz::{self, QuizLog},
     region::Region,
     scoring::Ranked,
+    town,
     weather::{self, Place, Weather},
 };
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
@@ -561,6 +562,9 @@ pub fn invoke(call: Call, token: Option<&str>) -> Result<Value> {
             json!(news)
         }
         "get_history" => history_view(&state),
+        // Worked out from the history, which every call brings. The town itself never comes here:
+        // it has its own place in the browser (desktop/ui/js/web-api.js).
+        "town_earned" => json!(town::earned(&state.history, arg(&args, "dayOne")?, history::now())),
         "get_book" | "get_today" => book_view(&mut state),
         "game_idea" => {
             let ids: Vec<String> = arg(&args, "ids")?;
@@ -1198,8 +1202,19 @@ mod tests {
         assert!(call("stamp_pick", json!({ "id": "idea:none", "ts": 1, "imprint": {} }), json!({})).is_err());
     }
     #[test]
+    fn the_pieces_for_the_town_come_from_the_browser_history() {
+        let old = json!({ "id": "idea:old", "category": "sport", "title": "Old", "ts": 1 });
+        let loved = json!({ "id": "idea:pasta", "category": "food", "title": "Pasta", "ts": 1_765_540_000, "rating": 1 });
+        let state = json!({ "history": { "entries": [old, loved] } });
+        let given = |day_one: bool| call("town_earned", json!({ "dayOne": day_one }), state.clone()).unwrap();
+        assert_eq!(given(false)["value"].as_array().unwrap().len(), 1);
+        assert_eq!(given(false)["value"][0]["kind"], "food");
+        assert_eq!(given(true)["value"].as_array().unwrap().len(), 2);
+        assert_eq!(given(true)["patch"], json!({}), "nothing about the town is kept with the rest");
+    }
+    #[test]
     fn rejects_desktop_commands_and_invalid_browser_state() {
-        for command in ["open_data_dir", "steam_scan", "open_link", "install_update"] {
+        for command in ["read_town", "write_town", "set_town_aside", "open_data_dir", "steam_scan", "open_link", "install_update"] {
             assert!(call(command, json!({}), json!({})).is_err());
         }
         assert!(call(

@@ -13,6 +13,7 @@ import { supportBody } from './support.js';
 import { TEXT_SIZES, THEMES, availableTextSizes, displayState, onDisplayChange, setHighContrast, setTextSize, setTheme } from './display.js';
 import { applyExtra, localExtra } from './shortcuts.js';
 import { quickStamp, setQuickStamp } from './imprint.js';
+import { removeTown } from './town/visit.js';
 import { setSound, sound, soundOn } from './play/sound.js';
 
 const INTEREST_IDEAS = [
@@ -305,6 +306,32 @@ function languageSection() {
   );
 }
 
+function deleteTownBtn() {
+  let armed = false;
+  const b = btn({
+    label: 'Delete my town',
+    icon: 'trash-2',
+    small: true,
+    onclick: async () => {
+      if (!armed) {
+        armed = true;
+        b.lastChild.textContent = 'Click again to delete it for good';
+        setTimeout(() => { armed = false; b.lastChild.textContent = 'Delete my town'; }, 4000);
+        return;
+      }
+      b.disabled = true;
+      try {
+        await removeTown();
+        toast('Your town is deleted', 'ok');
+      } catch (e) {
+        toast(errText(e), 'error');
+      }
+      b.disabled = false;
+    },
+  });
+  return b;
+}
+
 function dataSection(s) {
   return section(
     'folder-open',
@@ -327,6 +354,7 @@ function dataSection(s) {
         inTauri ? 'Open data folder' : 'Export local data',
       ),
     ),
+    h('div', {}, deleteTownBtn(), h('p', { class: 'hint' }, 'Your landmarks stay yours: they wait for the next town.')),
   );
 }
 

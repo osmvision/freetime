@@ -11,6 +11,9 @@ import { locale, t } from './i18n.js';
 import { DEFAULT_IMPRINT, cleanImprint, countStamp, imprintMark, quickStamp, setQuickStamp, stampCount } from './imprint.js';
 import { photo } from './photos.js';
 import { setSound, sound, soundChosen } from './play/sound.js';
+import { PIECE_EARNED } from './town/names.js';
+import { LANDMARKS } from './town/rules.js';
+import { drawPiece } from './town/sheet.js';
 
 const HOLD_MS = 600; // to a fully inked stamp
 const SLAM_MS = 110;
@@ -153,12 +156,14 @@ function run({ pick, commit, rate, flyTo, next = null }, onClosed) {
     };
     const loved = choice('Loved it', 1);
     const skip = h('button', { type: 'button', class: 'btn quiet stp-skip', onclick: () => choose(null) }, 'Skip');
+    const earned = h('p', { class: 'stp-earned', role: 'status' });
     const question = h(
       'div',
       { class: 'stp-step stp-question', role: 'group', 'aria-labelledby': 'stp-how', hidden: true },
       h('h2', { id: 'stp-how' }, 'How was it?'),
       skip,
       h('div', { class: 'stp-choices' }, loved, choice('Not for me', -1)),
+      earned,
     );
     const newsBox = h('div', { class: 'stp-news', 'aria-hidden': 'true' });
     const stub = h('div', { class: 'stp-stub' }, ask, question, newsBox);
@@ -364,8 +369,10 @@ function run({ pick, commit, rate, flyTo, next = null }, onClosed) {
         .then((news) => ({ news }), (e) => ({ error: e ?? 'Something went wrong' }));
       saved.then((result) => {
         if (attempt !== mine || phase === 'closed') return;
-        if (result.error) failed(result.error);
-        else if (byHand) {
+        if (result.error) return failed(result.error);
+        const kind = LANDMARKS[result.news?.piece];
+        if (kind) earned.replaceChildren(drawPiece(kind), h('span', {}, PIECE_EARNED[kind]));
+        if (byHand) {
           countStamp();
           showExtras();
         }

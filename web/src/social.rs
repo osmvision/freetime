@@ -39,6 +39,12 @@ pub fn invoke(
             Value::Null
         }
         "player_card" => json!(ranked::card(&client, &session, &text("userId")?)?),
+        "visit_town" => json!(client.visit_town(&session, arg::<Option<String>>(args, "userId")?.as_deref())?),
+        "share_town" => {
+            let sheet = &args["sheet"];
+            client.share_town(&session, (!sheet.is_null()).then_some(sheet))?;
+            Value::Null
+        }
         "friend_feed" => client.friend_feed(&session)?,
         "feed_options" => json!(client.feed_options(&session)?),
         "share_post" => {

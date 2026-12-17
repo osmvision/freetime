@@ -13,13 +13,15 @@ control.
 ## On your PC (always)
 
 Settings, your picks history and ratings, the marks of your stamps (where you pressed, the tilt and
-the ink), your "not now" answers on Discover ("too long",
+the ink), your paper town, your "not now" answers on Discover ("too long",
 "already done", "another time"), your Discover shortcuts, imported Steam games, cached store and
 video lists, evening reminders, and friends added by code are stored in your Windows user folders
 (`%APPDATA%\freetime`). They never leave your PC unless you send something yourself. "Open data
 folder" in Settings shows them; deleting that folder removes them. Next to your history, freetime keeps
 its previous version (`history.json.bak`) and, if the file is ever damaged, a copy of it
 (`history.json.damaged`): to delete your history by hand, delete these too.
+Your town is in `town.json` (in the browser: in its storage), with the same copies beside it. "Delete my town" in Settings
+removes them all, and the copy people can visit if this device showed it and you are signed in.
 
 To work, the app contacts these services, and only for what you see on screen:
 
@@ -110,6 +112,9 @@ Closed reports and their photos are deleted after one year. Deleting your accoun
   reactions you gave. Only you see how many reactions your posts got.
 - Your friends see your ranking card: points this season, tier, tickets stamped, badges and best
   streak.
+- **Only if you turn on "Let people visit your town"**, which is off by default: your friends, and anyone signed in
+  if you also turned on "Let others find me", can look at your paper town. Only its shapes are sent (which piece
+  stands on which square), never which activities it comes from, or when. Turning it off deletes them.
 - **Only if you turn on "Let others find me"** (the same switch as "Show me on the global
   ranking"), which is off by default: anyone signed in sees your name, avatar, tier, points and
   badges on the global ranking and in Meet, sees that you joined recently (the last 14 days, never

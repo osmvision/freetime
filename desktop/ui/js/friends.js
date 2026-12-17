@@ -6,7 +6,7 @@ import { invitesPanel } from './together.js';
 import { eveningsPanel } from './evenings.js';
 import { AVATAR_COLORS, AVATAR_ICONS, avatar } from './avatars.js';
 import { btn, emptyState, errText, fill, h, icon, pageHead, toast } from './dom.js';
-import { openCard, renderRanked } from './ranked.js';
+import { openCard } from './ranked.js';
 import { renderMeet } from './meet.js';
 import { startDuel } from './games.js';
 import { challengeToTower, friendOf, loadTowerDuels } from './tower/duels.js';
@@ -20,7 +20,7 @@ export function refreshInvites(root, ctx) {
   return true;
 }
 
-/** "Friends", "Meet" or "Ranking". */
+/** "Friends" or "Meet". */
 function tabs(root, ctx) {
   return h(
     'div',
@@ -28,7 +28,6 @@ function tabs(root, ctx) {
     [
       ['friends', 'Friends', 'users'],
       ['meet', 'Meet', 'user-plus'],
-      ['ranked', 'Ranking', 'trophy'],
     ].map(([id, label, name]) =>
       h('button', { type: 'button', role: 'tab', class: 'seg-btn', 'aria-selected': String(tab === id), onclick: () => { if (tab !== id) { tab = id; render(root, ctx); } } }, icon(name), label),
     ),
@@ -40,23 +39,19 @@ export async function render(root, ctx, { tab: wanted, inviteId } = {}) {
   const head = () =>
     tab === 'meet'
       ? pageHead('Meet', 'People on freetime who chose to be found. Add them in one tap.', tabs(root, ctx))
-      : tab === 'ranked'
-      ? pageHead('Ranking', 'Earn points by doing things, climb a tier each month, and see who’s on top.', tabs(root, ctx))
       : pageHead('Friends', 'Add friends by their tag, answer requests, and message them.', tabs(root, ctx));
-  if (tab === 'ranked' || tab === 'meet') {
+  if (tab === 'meet') {
     const box = h('div');
     root.replaceChildren(head(), box);
     const status = await api.accountStatus().catch(() => ({ signed_in: false }));
-    if (status.signed_in) return tab === 'meet' ? renderMeet(box, ctx) : renderRanked(box, ctx);
+    if (status.signed_in) return renderMeet(box, ctx);
     return fill(
       box,
       h(
         'div',
         { class: 'strip' },
         icon('trophy'),
-        tab === 'meet'
-          ? h('div', { class: 'strip-text' }, h('strong', {}, 'Sign in to meet people on freetime'), h('span', {}, 'Optional: your profile lives in Settings.'))
-          : h('div', { class: 'strip-text' }, h('strong', {}, 'Sign in to join the ranking'), h('span', {}, 'Your points stay on this PC until you sign in.')),
+        h('div', { class: 'strip-text' }, h('strong', {}, 'Sign in to meet people on freetime'), h('span', {}, 'Optional: your profile lives in Settings.')),
         btn({ label: 'Go to profile', icon: 'log-in', small: true, onclick: () => ctx.goto('settings', { focus: 'profile' }) }),
       ),
     );

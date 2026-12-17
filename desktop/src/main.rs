@@ -11,6 +11,7 @@ mod quiz;
 mod ranked;
 mod share;
 mod support;
+mod town;
 mod updates;
 
 fn main() {
@@ -79,6 +80,11 @@ fn main() {
             book::get_today,
             book::game_idea,
             book::guess_round,
+            town::town_earned,
+            town::read_town,
+            town::write_town,
+            town::set_town_aside,
+            town::delete_town,
             quiz::get_quiz,
             quiz::finish_quiz,
             quiz::get_puzzles,
@@ -87,6 +93,8 @@ fn main() {
             ranked::sync_points,
             ranked::ranked_overview,
             ranked::player_card,
+            ranked::visit_town,
+            ranked::share_town,
             ranked::set_global_ranking,
             duels::meet_people,
             duels::request_friend,

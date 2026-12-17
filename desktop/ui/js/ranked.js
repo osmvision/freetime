@@ -4,8 +4,9 @@
 
 import { api } from './api.js';
 import { avatar } from './avatars.js';
-import { btn, emptyState, errText, fill, h, icon, toast } from './dom.js';
+import { btn, emptyState, errText, fill, h, icon, pageHead, toast } from './dom.js';
 import { locale } from './i18n.js';
+import { visitTown } from './town/visit.js';
 
 let scope = 'friends';
 
@@ -116,11 +117,22 @@ export function globalSwitch(v, reload, detail = 'Public profile: anyone can see
   );
 }
 
+const visitBtn = (p, ctx, options = {}) => btn({
+  label: p.me ? 'Your town' : 'Visit their town', icon: 'building-2', small: true, onclick: () => visitTown(p, ctx), ...options,
+});
+
+/** On a line of the board: one word beside the icon, where there is room for it. */
+function visitLine(p, ctx) {
+  const b = visitBtn(p, ctx, { square: true });
+  b.append(h('span', { class: 'board-visit' }, p.me ? 'Open' : 'Visit'));
+  return b;
+}
+
 function boardRow(r, ctx) {
   const medal = r.rank <= 3 ? h('span', { class: `place place-${r.rank}` }, r.rank === 1 ? icon('crown') : String(r.rank)) : h('span', { class: 'place' }, String(r.rank));
   return h(
     'li',
-    {},
+    { class: 'board-line' },
     h(
       'button',
       { type: 'button', class: `board-row${r.me ? ' me' : ''}`, onclick: () => openCard(r.user_id, ctx) },
@@ -130,6 +142,7 @@ function boardRow(r, ctx) {
       r.me ? h('span', { class: 'board-you' }, 'You') : null,
       h('span', { class: 'board-points figures' }, `${r.points} pts`),
     ),
+    visitLine({ id: r.user_id, name: r.display_name, me: r.me }, ctx),
   );
 }
 
@@ -145,7 +158,26 @@ function topOne(r, ctx) {
   );
 }
 
-export async function renderRanked(box, ctx) {
+export function render(root, ctx) {
+  const box = h('div');
+  root.replaceChildren(pageHead('Ranking', 'Earn points by doing things, climb a tier each month, and visit the towns of the others.'), box);
+  return renderRanked(box, ctx);
+}
+
+async function renderRanked(box, ctx) {
+  if (!(await api.accountStatus().catch(() => ({ signed_in: false }))).signed_in) {
+    fill(
+      box,
+      h(
+        'div',
+        { class: 'strip' },
+        icon('trophy'),
+        h('div', { class: 'strip-text' }, h('strong', {}, 'Sign in to join the ranking'), h('span', {}, 'Your points stay on this PC until you sign in.')),
+        btn({ label: 'Go to profile', icon: 'log-in', small: true, onclick: () => ctx.goto('settings', { focus: 'profile' }) }),
+      ),
+    );
+    return;
+  }
   fill(box, h('div', { class: 'ghost', style: 'height:220px;margin-bottom:22px' }), h('div', { class: 'ghost', style: 'height:360px' }));
   let v;
   try {
@@ -271,6 +303,7 @@ export async function openCard(userId, ctx) {
   const extra = h('div');
   const badges = (c.badges ?? []).filter((id) => BADGES[id]);
   const actions = [];
+  const person = { id: c.id, name: c.display_name, me: c.me };
   if (c.friend) {
     actions.push(btn({ label: 'Message', icon: 'message-circle', kind: 'primary', small: true, onclick: () => { close(); ctx.openChat(c.id); } }));
   } else if (!c.me && c.friend_tag) {
@@ -292,6 +325,7 @@ export async function openCard(userId, ctx) {
       }),
     );
   }
+  actions.push(visitBtn(person, ctx, { onclick: () => { close(); visitTown(person, ctx); } }));
   if (!c.me) {
     actions.push(btn({ label: 'Report', icon: 'flag', kind: 'quiet', small: true, onclick: () => fill(extra, reportForm(c, close)) }));
     actions.push(

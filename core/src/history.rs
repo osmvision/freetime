@@ -13,7 +13,7 @@ use std::{
 pub const RATE_AFTER_SECS: i64 = 30 * 60;
 const MAX_ENTRIES: usize = 500;
 const RECENT_SECS: i64 = 3 * 86_400;
-const RATE_WINDOW_SECS: i64 = 14 * 86_400;
+pub(crate) const RATE_WINDOW_SECS: i64 = 14 * 86_400;
 /// Passes older than this no longer count: tastes and moods change.
 const PASS_WINDOW_SECS: i64 = 21 * 86_400;
 /// The same idea passed twice within this gap counts once ("Other picks" pressed twice in a row).
@@ -162,6 +162,11 @@ pub struct Entry {
 }
 
 impl Entry {
+    /// A quiz or a puzzle played inside freetime, not something you went and did.
+    pub fn played_here(&self) -> bool {
+        self.id.starts_with("quiz:") || self.id.starts_with("puzzle:")
+    }
+
     /// Sets the answer to "how was it?": 1, -1, 0 (see `rating`), or None for "done, not rated".
     /// A stamped pick was really done, so 0 means "not rated" there: the ticket is never lost.
     pub fn rate(&mut self, rating: Option<i8>) {
@@ -415,7 +420,7 @@ impl History {
             .filter(|(_, e)| {
                 let age = now - e.ts;
                 // A finished quiz isn't asked "how was it?": you just played it in freetime.
-                e.rating.is_none() && !e.skip_rating && !e.id.starts_with("quiz:") && !e.id.starts_with("puzzle:") && age >= min_age_secs && age <= RATE_WINDOW_SECS
+                e.rating.is_none() && !e.skip_rating && !e.played_here() && age >= min_age_secs && age <= RATE_WINDOW_SECS
             })
             .map(|(i, _)| i)
             .take(limit)
