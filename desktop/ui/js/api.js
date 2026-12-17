@@ -10,6 +10,8 @@ export const listen = (event, cb) => inTauri ? tauri.event.listen(event, (e) => 
 
 export const api = {
   bootstrap: () => invoke('bootstrap'),
+  /** Desktop only: 'restored' or 'lost' when the history file was found damaged at startup, told once. */
+  historyNotice: () => invoke('history_notice'),
   onlineStatus: () => invoke('online_status'),
   refresh: () => invoke('refresh'),
   suggest: (req, exclude = [], party = [], mates = []) => invoke('suggest', { req, exclude, perCategory: 4, party, mates }),

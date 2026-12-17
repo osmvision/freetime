@@ -54,6 +54,31 @@ const FINAL = /latest duel round|too old to send|other rules|can’t be replayed
 const CUT = /^(network error|unreadable response|unexpected response)|failed to fetch|networkerror|load failed/i;
 const reason = (e) => (CUT.test(errText(e)) ? 'The server can’t be reached. Check your connection and try again.' : errText(e));
 
+// ---------------------------------------------------------------- finished duels you cleared from the list
+
+// Only their ids, on this device: the server drops them from the list after 30 days anyway, and the record stays.
+const HIDDEN = 'freetime.tower.hidden';
+
+function hidden() {
+  try {
+    const ids = JSON.parse(localStorage.getItem(HIDDEN) ?? '[]');
+    return new Set(Array.isArray(ids) ? ids : []);
+  } catch {
+    return new Set();
+  }
+}
+
+/** Clears finished duels from the list. `duels` is the whole list: ids that left it are forgotten. */
+function hide(ids, duels) {
+  const now = hidden();
+  for (const id of ids) now.add(id);
+  try {
+    localStorage.setItem(HIDDEN, JSON.stringify(duels.map((d) => d.id).filter((id) => now.has(id))));
+  } catch {
+    toast('Couldn’t save that on this device', 'error', 5000);
+  }
+}
+
 // ---------------------------------------------------------------- what the server knows
 
 let available = false;
@@ -448,18 +473,25 @@ function endsIn(duel) {
 export const towerTurns = (duels) => (duels ?? []).filter((d) => d.state === 'your_turn').length;
 
 /**
- * The rows of your duels, for the groups of the Games page: { turn, waiting, finished }. Showing them opens nothing:
- * the 10 minutes only start with the button of `explain`.
+ * The rows of your duels, for the groups of the Games page: { turn, waiting, finished }, and `clear` for the finished
+ * ones. Showing them opens nothing: the 10 minutes only start with the button of `explain`.
  */
 export function towerRows(duels, reload) {
   const turn = kept().filter((r) => r.key === 'challenge' || (r.ended && duels?.find((d) => d.id === r.key)?.state !== 'done')).map((r) => unsentRow(r, reload));
   const waiting = [];
   const finished = [];
+  const over = [];
+  const cleared = hidden();
   for (const d of duels ?? []) {
     if (keptRound(d.id)?.ended && d.state !== 'done') continue; // already there, as a round to send
-    (d.state === 'your_turn' ? turn : d.state === 'waiting' ? waiting : finished).push(duelRow(d, reload));
+    if (d.state === 'your_turn' || d.state === 'waiting') {
+      (d.state === 'your_turn' ? turn : waiting).push(duelRow(d, reload));
+    } else if (!cleared.has(d.id)) {
+      over.push(d.id);
+      finished.push(duelRow(d, reload, () => hide([d.id], duels)));
+    }
   }
-  return { turn, waiting, finished };
+  return { turn, waiting, finished, clear: () => hide(over, duels ?? []) };
 }
 
 function row({ id = null, state, who, line, detail, side = null, actions }) {
@@ -500,7 +532,7 @@ function unsentRow(round, reload) {
 
 const VERDICT = { declined: (d) => (d.challenger ? 'They said no' : 'You said no'), cancelled: () => 'Cancelled', expired: () => 'Expired' };
 
-function duelRow(d, reload) {
+function duelRow(d, reload, clear = null) {
   const base = { id: `tower-invite-${d.id}`, state: d.state, who: friendOf(d.other) };
   const when = h('span', { class: 'duel-when' }, d.play_before ? endsIn(d) : null);
   if (d.state === 'your_turn') {
@@ -538,7 +570,11 @@ function duelRow(d, reload) {
     ...base,
     side: h('span', { class: `duel-verdict ${kind}` }, text),
     line: done ? h('span', {}, '· ', h('span', {}, 'you'), ' ', h('span', { class: 'figures' }, `${d.my_score} – ${d.their_score}`)) : '',
-    actions: [done ? see : null, btn({ label: 'Rematch', icon: 'refresh-cw', small: true, onclick: () => challengeToTower(friendOf(d.other)) })],
+    actions: [
+      done ? see : null,
+      btn({ label: 'Rematch', icon: 'refresh-cw', small: true, onclick: () => challengeToTower(friendOf(d.other)) }),
+      btn({ label: 'Remove this duel from your list', icon: 'trash-2', kind: 'quiet', small: true, square: true, onclick: () => { clear(); reload(); } }),
+    ],
   });
 }
 

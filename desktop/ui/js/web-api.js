@@ -65,12 +65,19 @@ async function initialize() {
  * Tower duels, on a channel of their own and only where the server has them: a channel that names a
  * table the server doesn't have gets nothing at all, and messages must not depend on that.
  */
-async function followTowerDuels(me, main) {
+async function followTowerDuels(me, main, invite) {
   const { value } = await rpc('tower_duels', {}, undefined, false);
   // Signed out, or connected again, in the meantime.
   if (!value.supported || channel !== main) return;
   towerChannel = auth.channel(`freetime-tower-${me}`)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'tower_duels' }, () => emit('tower-duels-changed', null))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'tower_duels' }, (change) => {
+      invite('tower', change, (row) => row.opponent === me && row.status === 'open');
+      // They answered. The one who answers already sees the result.
+      if (change.eventType === 'UPDATE' && change.new.status === 'done' && change.new.challenger === me && notifyInvites()) {
+        emit('game-invite-new', { kind: 'tower-done', id: String(change.new.id) });
+      }
+      emit('tower-duels-changed', null);
+    })
     .subscribe();
 }
 
@@ -107,7 +114,7 @@ async function connectRealtime(session) {
       if (change.eventType === 'UPDATE' && change.new.status === 'done') emit('game-ranking-changed', change.new.game);
     })
     .subscribe((status) => emit('live-status', status === 'SUBSCRIBED'));
-  followTowerDuels(me, channel).catch(() => {}); // the list still refreshes when it's opened
+  followTowerDuels(me, channel, invite).catch(() => {}); // the list still refreshes when it's opened
 }
 
 async function session() {

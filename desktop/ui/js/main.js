@@ -21,6 +21,13 @@ import { watchReminders } from './evenings.js';
 import { checkSurprise } from './surprise.js';
 import { sound } from './play/sound.js';
 
+/** The history file was damaged (a power cut, a full disk): say what was done about it, once. */
+async function tellHistoryRepair() {
+  const repair = await api.historyNotice().catch(() => null);
+  if (repair === 'restored') toast('Your history file was damaged. It was restored from its backup: your last change may be missing.', 'info', 12000);
+  if (repair === 'lost') toast('Your history file was damaged and had no backup. A copy of it is kept in the data folder.', 'error', 15000);
+}
+
 initDisplay();
 initViewport();
 
@@ -286,6 +293,7 @@ async function start() {
   document.body.dataset.view = 'discover';
   mountAssistant(ctx);
   refreshAdmin();
+  if (inTauri) tellHistoryRepair();
   // A surprise left for this account (shown once, over the app).
   checkSurprise();
   if (after === 'profile') goto('settings', { focus: 'profile' });

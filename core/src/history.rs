@@ -276,6 +276,16 @@ pub fn ago(secs: i64) -> String {
     }
 }
 
+/// What happened to a history file that could no longer be read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Repair {
+    /// Back from the backup: at most the last change is missing.
+    Restored,
+    /// No backup could be read either. The damaged file is kept next to it.
+    Lost,
+}
+
 impl History {
     fn path() -> PathBuf {
         config::data_dir().join("history.json")
@@ -287,6 +297,29 @@ impl History {
 
     pub fn save(&self) -> Result<()> {
         self.save_to(&Self::path())
+    }
+
+    /// Run once when the app starts: puts a damaged history file right from its backup, and says so,
+    /// so the user isn't left to find out alone.
+    pub fn repair() -> Option<Repair> {
+        Self::repair_at(&Self::path())
+    }
+
+    fn repair_at(path: &Path) -> Option<Repair> {
+        // A file that is missing, or held by something else right now, isn't a damaged one.
+        let bytes = store::read(path).ok()?;
+        if serde_json::from_slice::<History>(&bytes).is_ok() {
+            return None;
+        }
+        let backup = store::read(&store::sibling(path, ".bak")).ok().and_then(|b| serde_json::from_slice::<History>(&b).ok());
+        // Also copies the damaged file aside.
+        let history = Self::load_from(path);
+        if backup.is_none() {
+            return Some(Repair::Lost);
+        }
+        // Written back now, so the next start doesn't tell it again.
+        let _ = history.save_to(path);
+        Some(Repair::Restored)
     }
 
     /// The history, or its backup (the save before) if the file is damaged. The damaged file is
@@ -638,6 +671,30 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("freetime-history-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         dir.join("history.json")
+    }
+
+    #[test]
+    fn a_damaged_history_is_put_right_and_told_once() {
+        let path = temp_history("repair");
+        assert_eq!(History::repair_at(&path), None, "a new user has nothing to repair");
+        let mut h = History::default();
+        h.record_pass("one", 1);
+        h.save_to(&path).unwrap();
+        assert_eq!(History::repair_at(&path), None);
+
+        // Damaged before there was ever a backup.
+        fs::write(&path, b"{\"entr").unwrap();
+        assert_eq!(History::repair_at(&path), Some(Repair::Lost));
+        assert_eq!(fs::read(store::sibling(&path, ".damaged")).unwrap(), b"{\"entr", "kept aside");
+
+        h.save_to(&path).unwrap();
+        h.record_pass("two", 2);
+        h.save_to(&path).unwrap();
+        fs::write(&path, vec![0u8; 64]).unwrap();
+        assert_eq!(History::repair_at(&path), Some(Repair::Restored));
+        assert_eq!(History::load_from(&path).passes.len(), 1, "the save before");
+        assert_eq!(History::repair_at(&path), None, "told once");
+        let _ = fs::remove_dir_all(path.parent().unwrap());
     }
 
     #[test]
