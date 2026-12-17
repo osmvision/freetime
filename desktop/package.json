@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "tauri dev",
     "build": "tauri build",
+    "store": "node scripts/store-package.mjs",
     "tauri": "tauri"
   },
   "devDependencies": {

@@ -992,6 +992,7 @@ export const exact = {
   'Buy us a coffee on Ko-fi': 'Offre-nous un café sur Ko-fi',
   'Sponsor on GitHub': 'Soutenir sur GitHub',
   'Opens in your browser. freetime never knows who gives or how much.': 'S’ouvre dans ton navigateur. freetime ne sait jamais qui donne ni combien.',
+  'The Microsoft Store keeps freetime up to date.': 'Le Microsoft Store garde freetime à jour.',
   'New versions come from freetime’s GitHub releases and are signed: anything else is refused.': 'Les nouvelles versions viennent des publications GitHub de freetime et sont signées : tout le reste est refusé.',
   Version: 'Version',
   'Check now': 'Vérifier',
