@@ -83,6 +83,9 @@ export const api = {
   // Ranked (signed in): seasons, boards, player cards.
   rankedOverview: (scope) => invoke('ranked_overview', { scope }),
   playerCard: (userId) => invoke('player_card', { userId }),
+  // Shapes only: which piece stands where. Never the town's file, which holds what you did.
+  visitTown: (userId) => invoke('visit_town', { userId }),
+  shareTown: (sheet) => invoke('share_town', { sheet }),
   setGlobalRanking: (enabled) => invoke('set_global_ranking', { enabled }),
   syncPoints: () => invoke('sync_points'),
   // Meet (people who chose to be visible) and quiz duels with friends.

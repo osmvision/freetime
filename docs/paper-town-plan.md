@@ -194,8 +194,8 @@ Damage, old files, export and deletion:
 - Deleting an account changes nothing here, since nothing is online. `docs/privacy.md` gets one sentence saying so.
 
 **Sharing.** First, a picture you save or send yourself, made like the other share cards. No titles on it.
-**Friends visiting a town is a separate, later plan.** It needs a table, access rules, limits, and export and deletion on the
-server. What is sent must be opt-in and hold only shapes, never titles or dates.
+**Visiting.** From the ranking or a player's card, for the people who can open that card. Showing your own town is opt-in, and
+only its shapes are sent, never titles or dates. A town that isn't shown looks like an empty one.
 
 ## 6. What we keep from the prototype
 

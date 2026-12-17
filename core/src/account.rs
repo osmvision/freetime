@@ -542,6 +542,17 @@ impl Client {
         Ok(if v.is_null() { None } else { Some(v) })
     }
 
+    /// The town somebody shows (None: yours). `sheet` is null when there is none to see, whatever the reason.
+    pub fn visit_town(&self, s: &Session, user_id: Option<&str>) -> Result<TownVisit> {
+        user_id.map(ensure_uuid).transpose()?;
+        town_visit_from(self.call("POST", "/rest/v1/rpc/visit_town", Some(&s.access_token), Some(&json!({ "p_user": user_id })), None))
+    }
+
+    /// Shows your town as it is now, or stops showing it (None).
+    pub fn share_town(&self, s: &Session, sheet: Option<&Value>) -> Result<()> {
+        self.call("POST", "/rest/v1/rpc/share_town", Some(&s.access_token), Some(&json!({ "p_sheet": sheet })), None).map(|_| ())
+    }
+
     // ---------------------------------------------------------------- friends' feed
 
     /// Shares something you did with your friends ("pick", "quiz" or "badge"). Returns its id.
@@ -1461,11 +1472,28 @@ pub struct DuelResult {
     pub status: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct TownVisit {
+    /// False while the server doesn't have the towns yet.
+    pub supported: bool,
+    pub sheet: Value,
+}
+
 /// What the app needs before it offers to post.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct FeedOptions {
     pub supported: bool,
     pub friends: u32,
+}
+
+fn town_visit_from(answer: Result<Value>) -> Result<TownVisit> {
+    match answer {
+        Ok(sheet) => Ok(TownVisit { supported: true, sheet }),
+        Err(e) => match e.downcast_ref::<Refused>() {
+            Some(r) if r.http == 404 && r.reason == "PGRST202" => Ok(TownVisit { supported: false, sheet: Value::Null }),
+            _ => Err(e),
+        },
+    }
 }
 
 fn feed_options_from(answer: Result<Value>) -> Result<FeedOptions> {
@@ -1860,6 +1888,14 @@ mod tests {
         assert!(shareable_id("idea:run-5k") && shareable_id("steam:570") && shareable_id("quiz:2026-12-17"));
         assert!(!shareable_id("mine:secret") && !shareable_id("idea:") && !shareable_id("javascript:alert(1)") && !shareable_id("idea"));
         assert!(!shareable_id(&format!("idea:{}", "a".repeat(100))));
+    }
+
+    #[test]
+    fn a_server_without_towns_is_not_an_error() {
+        assert_eq!(town_visit_from(Ok(Value::Null)).unwrap(), TownVisit { supported: true, sheet: Value::Null });
+        let old = town_visit_from(Err(refused(404, r#"{"code":"PGRST202","message":"no function"}"#).into()));
+        assert_eq!(old.unwrap(), TownVisit { supported: false, sheet: Value::Null });
+        assert!(town_visit_from(Err(anyhow!("network error"))).is_err());
     }
 
     #[test]

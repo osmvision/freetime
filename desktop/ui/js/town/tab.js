@@ -7,6 +7,7 @@ import { LANDMARKS, pieceKey, putAway, tray } from './rules.js';
 import { drawPiece, mountSheet, nightNow } from './sheet.js';
 import { openTownWindow, sheetShape } from './screen.js';
 import { changeTown, openTown } from './store.js';
+import { showSwitch } from './visit.js';
 
 export async function renderTown(root, ctx) {
   const again = () => root.isConnected && renderTown(root, ctx);
@@ -32,6 +33,8 @@ export async function renderTown(root, ctx) {
   const line = empty
     ? 'An empty sheet. Houses, trees, paths and water are yours, as many as you like.'
     : 'Every landmark is something you really did.';
+  const sharing = h('div', { class: 'town-sharing' });
+  showSwitch(sharing, town);
   root.replaceChildren(
     h(
       'div',
@@ -46,6 +49,7 @@ export async function renderTown(root, ctx) {
           h('p', {}, line),
           btn({ label: empty ? 'Start your town' : 'Open your town', icon: 'building-2', kind: 'primary', onclick: open }),
         ),
+        sharing,
       ),
       h(
         'section',

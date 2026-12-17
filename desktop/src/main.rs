@@ -92,6 +92,8 @@ fn main() {
             ranked::sync_points,
             ranked::ranked_overview,
             ranked::player_card,
+            ranked::visit_town,
+            ranked::share_town,
             ranked::set_global_ranking,
             duels::meet_people,
             duels::request_friend,

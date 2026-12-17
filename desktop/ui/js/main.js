@@ -6,6 +6,7 @@ import * as discover from './discover.js';
 import * as feedView from './feed.js';
 import * as friendsView from './friends.js';
 import * as historyView from './history.js';
+import * as rankedView from './ranked.js';
 import * as messagesView from './messages.js';
 import { avatar } from './avatars.js';
 import { runWelcome } from './welcome.js';
@@ -39,6 +40,7 @@ const views = {
   friends: document.getElementById('view-friends'),
   messages: document.getElementById('view-messages'),
   history: document.getElementById('view-history'),
+  ranking: document.getElementById('view-ranking'),
   settings: document.getElementById('view-settings'),
   tickets: document.getElementById('view-tickets'),
 };
@@ -109,6 +111,7 @@ function goto(view, options = {}) {
   if (view === 'messages') messagesView.render(views.messages, ctx, options);
   // Called Town in the menu; the id stays, since support tickets already use it.
   if (view === 'history') historyView.render(views.history, ctx, { tab: 'town', ...options });
+  if (view === 'ranking') rankedView.render(views.ranking, ctx);
   if (view === 'settings') settingsView.render(views.settings, ctx, options);
   if (view === 'tickets') ticketsView.render(views.tickets, ctx);
 }
@@ -117,7 +120,7 @@ for (const button of document.querySelectorAll('.topbar [data-view]')) {
   button.addEventListener('click', () => goto(button.dataset.view));
 }
 
-// Alt+1 to Alt+6 switch screens, Alt+Q opens Games. The numbers stay where people learnt them: Feed came last.
+// Alt+1 to Alt+7 switch screens, Alt+Q opens Games. The numbers stay where people learnt them, whatever the order.
 document.addEventListener('keydown', (e) => {
   if (!e.altKey || e.ctrlKey || e.metaKey) return;
   if (e.key.toLowerCase() === 'q' && !document.querySelector('.quiz-backdrop')) {
@@ -125,7 +128,7 @@ document.addEventListener('keydown', (e) => {
     goto('games');
     return;
   }
-  const view = { 1: 'discover', 2: 'friends', 3: 'messages', 4: 'history', 5: 'settings', 6: 'feed' }[e.key];
+  const view = { 1: 'discover', 2: 'friends', 3: 'messages', 4: 'history', 5: 'settings', 6: 'feed', 7: 'ranking' }[e.key];
   if (view) {
     e.preventDefault();
     goto(view);

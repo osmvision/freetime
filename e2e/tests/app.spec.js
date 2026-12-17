@@ -79,7 +79,7 @@ test.describe('in French', () => {
       .toBe('fr');
   });
 
-  test('the top bar fits from 1101 to 1440 px wide', async ({ page }) => {
+  test('the top bar fits from 1101 to 1700 px wide', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 800 });
     await page.goto('/');
     await page.getByRole('button', { name: 'Plus tard' }).click();
@@ -87,7 +87,7 @@ test.describe('in French', () => {
     await expect(page.locator('.tag-sync')).toBeVisible();
     for (const view of ['discover', 'history']) {
       await page.locator(`.nav-item[data-view="${view}"]`).click();
-      for (const width of [1101, 1180, 1280, 1366, 1440]) {
+      for (const width of [1101, 1180, 1280, 1366, 1440, 1550, 1700]) {
         await page.setViewportSize({ width, height: 800 });
         const overflow = await page.locator('.topbar').evaluate((bar) => bar.scrollWidth - bar.clientWidth);
         expect(overflow, `${view} at ${width} px`).toBe(0);

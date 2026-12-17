@@ -110,6 +110,9 @@ Closed reports and their photos are deleted after one year. Deleting your accoun
   reactions you gave. Only you see how many reactions your posts got.
 - Your friends see your ranking card: points this season, tier, tickets stamped, badges and best
   streak.
+- **Only if you turn on "Let people visit your town"**, which is off by default: your friends, and anyone signed in
+  if you also turned on "Let others find me", can look at your paper town. Only its shapes are sent (which piece
+  stands on which square), never which activities it comes from, or when. Turning it off deletes them.
 - **Only if you turn on "Let others find me"** (the same switch as "Show me on the global
   ranking"), which is off by default: anyone signed in sees your name, avatar, tier, points and
   badges on the global ranking and in Meet, sees that you joined recently (the last 14 days, never

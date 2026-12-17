@@ -638,6 +638,17 @@ function read(file) {
   return town;
 }
 
+/** A sheet as other people may see it: what stands where, never what each piece was earned with. */
+export const outline = ({ w, h, cells }) => ({ w, h, cells: cells.map((c) => (c ? [c.k, c.n, c.v] : 0)) });
+
+/** The sheet of an outline from the server, or null. A piece this version doesn't know is left out. */
+export function fromOutline(raw) {
+  if (!goodSheet(raw)) return null;
+  const cell = (c) => (Array.isArray(c) && KINDS.includes(c[0]) && within(c[1], 1, FLOORS[c[0]]) && within(c[2], 0, LOOKS - 1)
+    ? { k: c[0], n: c[1], v: c[2] } : null);
+  return { w: raw.w, h: raw.h, cells: raw.cells.map(cell) };
+}
+
 function lookAt(raw) {
   const sheets = (Array.isArray(raw.sheets) ? raw.sheets : []).filter(goodSheet)
     .map(({ w, h, cells }) => ({ w, h, cells: cells.map((c) => readCell(c) ?? null) }));

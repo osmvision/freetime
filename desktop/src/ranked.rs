@@ -2,7 +2,7 @@
 //! Points are computed on this PC (core/src/ranked.rs) and sent only while signed in.
 
 use crate::commands::{err, live_session, AppState};
-use freetime_core::{account::{Client, Session}, history::History, quiz::QuizLog, ranked};
+use freetime_core::{account::{Client, Session, TownVisit}, history::History, quiz::QuizLog, ranked};
 use tauri::State;
 
 type Res<T> = Result<T, String>;
@@ -35,6 +35,18 @@ pub fn player_card(state: State<'_, AppState>, user_id: String) -> Res<ranked::C
     let s = live_session(&state)?;
     let client = Client::new().map_err(err)?;
     ranked::card(&client, &s, &user_id).map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn visit_town(state: State<'_, AppState>, user_id: Option<String>) -> Res<TownVisit> {
+    let s = live_session(&state)?;
+    Client::new().map_err(err)?.visit_town(&s, user_id.as_deref()).map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn share_town(state: State<'_, AppState>, sheet: Option<serde_json::Value>) -> Res<()> {
+    let s = live_session(&state)?;
+    Client::new().map_err(err)?.share_town(&s, sheet.as_ref()).map_err(err)
 }
 
 #[tauri::command(async)]

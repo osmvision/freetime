@@ -2600,3 +2600,96 @@ test('feed: the migration touches only the feed, and the undo steps restore what
   await old.exec(readFileSync(join(migrations, file), 'utf8'));
   await old.close();
 });
+
+const SMALL_TOWN = { w: 3, h: 3, cells: [['cafe', 2, 0], 0, 0, ['house', 4, 1], 0, 0, 0, 0, ['water', 1, 2]] };
+const showTown = (q, sheet = SMALL_TOWN) => q.rows('select public.share_town($1::jsonb)', [sheet && JSON.stringify(sheet)]);
+const visit = async (q, who = null) => (await q.one('select public.visit_town($1) as sheet', [who])).sheet;
+
+test('towns: shown only by choice, to friends and to everyone with a public profile, never across a block', async () => {
+  await withPeople(async ({ step }) => {
+    await befriend(ALICE, BOB);
+    assert.equal(await step(BOB, (q) => visit(q, ALICE)), null, 'nothing shown yet');
+    await step(ALICE, (q) => showTown(q));
+    assert.deepEqual(await step(ALICE, (q) => visit(q)), SMALL_TOWN);
+    assert.deepEqual(await step(BOB, (q) => visit(q, ALICE)), SMALL_TOWN);
+    assert.equal(await step(CAROL, (q) => visit(q, ALICE)), null, 'not a friend');
+
+    await db.query('update public.profiles set show_in_global = true where id = $1', [ALICE]);
+    assert.deepEqual(await step(CAROL, (q) => visit(q, ALICE)), SMALL_TOWN);
+    await step(ALICE, (q) => q.rows('insert into public.blocks (blocker, blocked) values ($1, $2)', [ALICE, CAROL]));
+    assert.equal(await step(CAROL, (q) => visit(q, ALICE)), null, 'blocked');
+
+    await step(ALICE, (q) => showTown(q, { ...SMALL_TOWN, cells: Array(9).fill(0) }));
+    assert.deepEqual((await step(BOB, (q) => visit(q, ALICE))).cells, Array(9).fill(0), 'an empty town can be visited');
+    await step(ALICE, (q) => showTown(q, null));
+    assert.equal(await step(BOB, (q) => visit(q, ALICE)), null);
+    assert.equal((await db.query('select count(*)::int as n from public.towns')).rows[0].n, 0);
+  });
+});
+
+test('towns: no direct access, nothing signed out, and only shapes are accepted', async () => {
+  await withPeople(async () => {
+    const ok = (sheet) => db.query('select private.is_town_sheet($1::jsonb) as ok', [JSON.stringify(sheet)]).then((r) => r.rows[0].ok);
+    const cell = (c) => ({ ...SMALL_TOWN, cells: [c, ...Array(8).fill(0)] });
+    assert.equal(await ok(SMALL_TOWN), true);
+    for (const bad of [
+      null, 'x', [], {}, { ...SMALL_TOWN, note: 'hello' }, { ...SMALL_TOWN, w: 4 }, { ...SMALL_TOWN, w: '3 ' }, { ...SMALL_TOWN, w: 2.5 },
+      { w: 25, h: 3, cells: Array(75).fill(0) }, { ...SMALL_TOWN, cells: 'x' }, { ...SMALL_TOWN, cells: { length: 9 } },
+      cell('hello'), cell(1), cell(null), cell(['bar', 1, 0]), cell(['cafe', 5, 0]), cell(['cafe', 1, 3]), cell(['cafe', 1]),
+      cell(['cafe', 1, 0, ['idea:run|1']]), cell(['cafe', '1', 0]),
+    ]) assert.equal(await ok(bad), false, JSON.stringify(bad));
+  });
+  for (const who of ['anon', 'authenticated']) {
+    for (const right of ['select', 'insert', 'update', 'delete']) {
+      const { rows } = await db.query('select has_table_privilege($1, $2, $3) as ok', [who, 'public.towns', right]);
+      assert.equal(rows[0].ok, false, `${who} ${right}`);
+    }
+  }
+  for (const fn of ['public.share_town(jsonb)', 'public.visit_town(uuid)']) {
+    assert.equal((await db.query("select has_function_privilege('anon', $1, 'execute') as ok", [fn])).rows[0].ok, false, fn);
+  }
+});
+
+test('towns: in your export, and deleted with the account', async () => {
+  await withPeople(async ({ step }) => {
+    const exported = (who) => step(who, async (q) => (await q.one('select public.export_my_data() as d')).d.town_you_show);
+    await step(ALICE, (q) => showTown(q));
+    assert.deepEqual((await exported(ALICE)).sheet, SMALL_TOWN);
+    assert.equal(await exported(BOB), null);
+    await db.query('delete from auth.users where id = $1', [ALICE]);
+    assert.equal((await db.query('select count(*)::int as n from public.towns')).rows[0].n, 0);
+  });
+});
+
+test('towns: the migration can be undone', async () => {
+  const file = '20261218120000_towns.sql';
+  const old = new PGlite();
+  await old.exec(readFileSync(join(here, 'supabase-shim.sql'), 'utf8'));
+  for (const f of readdirSync(migrations).filter((f) => f.endsWith('.sql') && f < file).sort()) {
+    await old.exec(readFileSync(join(migrations, f), 'utf8'));
+  }
+  const snapshot = async () => Object.fromEntries((await old.query(`
+    select p.oid::regprocedure::text as name, concat_ws('|', pg_get_functiondef(p.oid), p.proowner, p.proacl::text) as def
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('public', 'private') and p.prokind = 'f'
+    union all
+    select c.oid::regclass::text, concat_ws('|', c.relrowsecurity, c.relacl::text)
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname in ('public', 'private') and c.relkind = 'r'`)).rows.map((r) => [r.name, r.def]));
+  const before = await snapshot();
+  await old.exec(readFileSync(join(migrations, file), 'utf8'));
+  const after = await snapshot();
+  assert.deepEqual(Object.keys(before).filter((k) => after[k] !== before[k]), ['export_my_data()']);
+  await old.exec(`
+    create or replace function public.export_my_data() returns jsonb
+    language sql stable security invoker set search_path = ''
+    return private.export_my_data_before_presence() || jsonb_build_object('game_presence', (
+      select coalesce(jsonb_agg(jsonb_build_object('match', p.match_id, 'seen_at', p.seen_at) order by p.seen_at), '[]'::jsonb)
+      from public.match_presence p
+      where p.user_id = (select auth.uid())
+    )) || private.export_my_tower_duels()
+      || private.export_my_notes();
+    drop function private.export_my_town(), public.visit_town(uuid), public.share_town(jsonb), private.is_town_sheet(jsonb);
+    drop table public.towns;`);
+  assert.deepEqual(await snapshot(), before);
+  await old.exec(readFileSync(join(migrations, file), 'utf8'));
+  await old.close();
+});
