@@ -12,7 +12,6 @@ const winapp = (args) => run(`npx --yes @microsoft/winappcli@0.8.0 ${args}`);
 
 const manifest = readFileSync(join(desktop, 'windows/store/Package.appxmanifest'), 'utf8');
 const layoutOnly = process.argv.includes('--layout');
-if (!layoutOnly && manifest.includes('placeholder')) throw new Error('Put the Partner Center identity in windows/store/Package.appxmanifest first');
 
 run('npx tauri build --no-bundle');
 const target = JSON.parse(execSync('cargo metadata --format-version 1 --no-deps', { cwd: desktop, maxBuffer: 1 << 26 })).target_directory;

@@ -5,7 +5,7 @@
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   IgnorableNamespaces="uap rescap">
-  <Identity Name="freetime.placeholder" Publisher="CN=freetime-placeholder" Version="0.0.0.0" ProcessorArchitecture="x64" />
+  <Identity Name="20475freetime.freetimestampyourfreetime" Publisher="CN=13DAEE68-33B9-4AEE-A66F-5250C2A44DF5" Version="0.0.0.0" ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>freetime – stamp your free time</DisplayName>
     <PublisherDisplayName>freetime</PublisherDisplayName>
