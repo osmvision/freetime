@@ -1,26 +1,19 @@
-"""Renders the freetime app icon at every size Tauri needs. Pure Python, no dependencies.
+"""Renders the freetime icon at every size the apps need. Pure Python, no dependencies.
 
-    python scripts/make_icons.py icons
+    python desktop/scripts/make_icons.py
 
-Design: a rounded tile with the brand gradient (violet -> pink -> orange), a white
-clock whose hands point to 10:10 (a smile), and a small sparkle.
+Design: a purple tile, a tilted ticket with its stub, and a clock printed on it.
+The mark in the top bar (desktop/ui/index.html) is the same drawing: change both together.
 """
 
 import math
 import struct
-import sys
 import zlib
 from pathlib import Path
 
-STOPS = [(0.0, (124, 92, 255)), (0.55, (255, 93, 143)), (1.0, (255, 184, 77))]
-
-
-def gradient(t):
-    for (t0, c0), (t1, c1) in zip(STOPS, STOPS[1:]):
-        if t <= t1:
-            k = (t - t0) / (t1 - t0)
-            return [c0[i] + (c1[i] - c0[i]) * k for i in range(3)]
-    return list(STOPS[-1][1])
+ROOT = Path(__file__).resolve().parents[2]
+PURPLE, NAVY = (75, 46, 131), (13, 27, 61)
+WHITE, LAVENDER, LINE = (255, 255, 255), (230, 223, 241), (198, 184, 224)
 
 
 def clamp01(x):
@@ -40,50 +33,52 @@ def rounded_rect_distance(px, py, x0, y0, x1, y1, r):
     return math.hypot(max(qx, 0.0), max(qy, 0.0)) + min(max(qx, qy), 0.0) - r
 
 
-def sparkle_coverage(x, y, sx, sy, sr, n=4):
-    """Four-point star |dx|^.5 + |dy|^.5 <= 1, supersampled n*n."""
-    inside = 0
-    for i in range(n):
-        for j in range(n):
-            dx = abs(x + (i + 0.5) / n - sx) / sr
-            dy = abs(y + (j + 0.5) / n - sy) / sr
-            if math.sqrt(dx) + math.sqrt(dy) <= 1.0:
-                inside += 1
-    return inside / (n * n)
+def mix(under, over, amount):
+    return [u + (o - u) * amount for u, o in zip(under, over)]
 
 
 def render(size):
-    s = size / 1024.0
-    rect = (64 * s, 64 * s, 960 * s, 960 * s, 200 * s)
-    cx, cy = 512 * s, 540 * s
-    ring_r = 250 * s
-    ring_half = max(30 * s, 0.9)  # keep strokes visible at 16 px
-    hand_half = max(26 * s, 0.8)
-    hands = [(390.8 * s, 470 * s), (676.5 * s, 445 * s)]  # 10 and 2 o'clock
-    dot_r = max(40 * s, 1.0)
-    sx, sy, sr = 790 * s, 250 * s, 90 * s
-    draw_sparkle = size >= 32
+    """Coordinates are on a 1024 grid; `k` turns a distance into pixels for smooth edges."""
+    k = size / 1024.0
+    small = size <= 32  # fewer details, drawn bigger
+    zoom = 1.06 if small else 0.93
+    cos, sin = math.cos(math.radians(14)) / zoom, math.sin(math.radians(14)) / zoom
+    clock_x, clock_y, clock_r = (416, 536, 172) if small else (431, 532, 136)
+    hand, half = (0.56 * clock_r, 24 if small else 18.5)
+    tip = (clock_x + 0.74 * hand, clock_y + 0.48 * hand)
+
+    def over(distance, scale=1.0):
+        return clamp01(0.5 - distance * k * scale)
 
     rows = []
     for y in range(size):
         row = bytearray([0])  # PNG filter: none
-        py = y + 0.5
+        py = (y + 0.5) / k
         for x in range(size):
-            px = x + 0.5
-            alpha = clamp01(0.5 - rounded_rect_distance(px, py, *rect))
+            px = (x + 0.5) / k
+            alpha = over(rounded_rect_distance(px, py, 40, 40, 984, 984, 216))
             if alpha <= 0.0:
                 row += b"\0\0\0\0"
                 continue
-            r, g, b = gradient(clamp01((px + py) / (2 * size)))
-            dc = math.hypot(px - cx, py - cy)
-            white = clamp01(0.5 - (abs(dc - ring_r) - ring_half))
-            for hx, hy in hands:
-                white = max(white, clamp01(0.5 - (segment_distance(px, py, cx, cy, hx, hy) - hand_half)))
-            white = max(white, clamp01(0.5 - (dc - dot_r)))
-            if draw_sparkle and abs(px - sx) <= sr + 1 and abs(py - sy) <= sr + 1:
-                white = max(white, sparkle_coverage(x, y, sx, sy, sr))
-            r, g, b = (c + (255 - c) * white for c in (r, g, b))
-            row += bytes((round(r), round(g), round(b), round(255 * alpha)))
+            color = PURPLE
+            # the ticket, in its own tilted coordinates: perforation at u = 160
+            dx, dy = px - 512, py - 512
+            u, v = dx * cos - dy * sin, dx * sin + dy * cos
+            ticket = rounded_rect_distance(u, v, -380, -220, 380, 220, 44)
+            ticket = max(ticket, 46 - math.hypot(u - 160, v + 220), 46 - math.hypot(u - 160, v - 220))
+            paper = over(ticket, zoom)
+            if paper > 0.0:
+                body = mix(WHITE, LAVENDER, over(160 - u, zoom))
+                if not small and -136 <= v <= 150 and (v + 136) % 64 < 34:
+                    body = mix(body, LINE, over(abs(u - 160) - 10, zoom))
+                color = mix(color, body, paper)
+            color = mix(color, NAVY, over(math.hypot(px - clock_x, py - clock_y) - clock_r))
+            hands = min(
+                segment_distance(px, py, clock_x, clock_y, clock_x, clock_y - hand),
+                segment_distance(px, py, clock_x, clock_y, *tip),
+            )
+            color = mix(color, WHITE, over(hands - half))
+            row += bytes((*(round(c) for c in color), round(255 * alpha)))
         rows.append(bytes(row))
     return png(size, b"".join(rows))
 
@@ -111,15 +106,15 @@ def ico(images):
 
 
 def main():
-    out = Path(sys.argv[1] if len(sys.argv) > 1 else "icons")
-    out.mkdir(parents=True, exist_ok=True)
-    cache = {size: render(size) for size in (16, 24, 32, 48, 64, 128, 256, 512)}
-    (out / "32x32.png").write_bytes(cache[32])
-    (out / "128x128.png").write_bytes(cache[128])
-    (out / "128x128@2x.png").write_bytes(cache[256])
-    (out / "icon.png").write_bytes(cache[512])
-    (out / "icon.ico").write_bytes(ico([(s, cache[s]) for s in (16, 24, 32, 48, 64, 128, 256)]))
-    print(f"icons written to {out}")
+    icons, web = ROOT / "desktop" / "icons", ROOT / "web" / "public"
+    cache = {size: render(size) for size in (16, 24, 32, 48, 64, 128, 192, 256, 512)}
+    (icons / "32x32.png").write_bytes(cache[32])
+    (icons / "128x128.png").write_bytes(cache[128])
+    (icons / "128x128@2x.png").write_bytes(cache[256])
+    (icons / "icon.png").write_bytes(cache[512])
+    (icons / "icon.ico").write_bytes(ico([(s, cache[s]) for s in (16, 24, 32, 48, 64, 128, 256)]))
+    (web / "icon-192.png").write_bytes(cache[192])
+    (web / "icon-512.png").write_bytes(cache[512])
 
 
 if __name__ == "__main__":

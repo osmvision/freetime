@@ -306,19 +306,8 @@ button {
 }
 
 .wordmark-mark {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 6px;
-  /* the brand mark keeps its colours in every theme */
-  background: #e6dff1;
-  color: #0d1b3d;
-}
-
-.wordmark-mark .icon {
-  width: 19px;
-  height: 19px;
+  width: 36px;
+  height: 36px;
 }
 
 .wordmark-text {
