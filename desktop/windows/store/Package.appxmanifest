@@ -19,7 +19,8 @@
     <Resource Language="fr-FR" />
   </Resources>
   <Applications>
-    <Application Id="freetime" Executable="freetime.exe" EntryPoint="Windows.FullTrustApplication">
+    <!-- Same Id as "identifier" in tauri.conf.json, or Windows drops the notifications without a word. -->
+    <Application Id="dev.freetime.desktop" Executable="freetime.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements DisplayName="freetime" Description="Find the best thing to do with your free time"
         BackgroundColor="transparent" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png">
         <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />

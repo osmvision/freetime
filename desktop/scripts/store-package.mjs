@@ -10,14 +10,16 @@ const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const run = (command) => execSync(command, { cwd: desktop, stdio: 'inherit', env: { ...process.env, WINAPP_CLI_TELEMETRY_OPTOUT: '1' } });
 const winapp = (args) => run(`npx --yes @microsoft/winappcli@0.8.0 ${args}`);
 
+const config = JSON.parse(readFileSync(join(desktop, 'tauri.conf.json'), 'utf8'));
 const manifest = readFileSync(join(desktop, 'windows/store/Package.appxmanifest'), 'utf8');
 const layoutOnly = process.argv.includes('--layout');
+if (!manifest.includes(`<Application Id="${config.identifier}"`)) throw new Error('The Application Id of the manifest must be the identifier of tauri.conf.json');
 
 run('npx tauri build --no-bundle');
 const target = JSON.parse(execSync('cargo metadata --format-version 1 --no-deps', { cwd: desktop, maxBuffer: 1 << 26 })).target_directory;
 
 // The Store refuses a version that starts with 0 and keeps the last number for itself: 0.8.1 goes in as 1.8.1.0, 1.0.0 as 2.0.0.0.
-const [major, minor, patch] = JSON.parse(readFileSync(join(desktop, 'tauri.conf.json'), 'utf8')).version.split('.').map(Number);
+const [major, minor, patch] = config.version.split('.').map(Number);
 const version = `${major + 1}.${minor}.${patch}.0`;
 
 const out = join(target, 'store');
