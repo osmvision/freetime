@@ -53,8 +53,8 @@ the user asks for an import, and API keys are never compiled in.
 ## Brand Commitments
 
 - Name: "freetime", written in lower case.
-- Existing app icon (clock with a smile and a sparkle) exists but is not binding: the visual direction
-  is open (the user asked for a fresh direction and explicitly no emoji in the UI).
+- App icon: a white ticket with a clock on a carbon purple tile. `desktop/scripts/make_icons.py` draws it.
+- No emoji in the UI.
 
 ## Evidence on Hand
 
