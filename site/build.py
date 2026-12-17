@@ -81,6 +81,12 @@ def privacy_html() -> str:
     return page("Privacy policy · freetime", body, "How freetime handles your data: what stays on your PC, what the optional online profile stores, and your rights.")
 
 
+def rules_html() -> str:
+    md = (ROOT / "docs" / "rules.md").read_text(encoding="utf-8")
+    body = markdown.markdown(md, extensions=["md_in_html"])
+    return page("The rules · freetime", body, "What is not allowed between people on freetime, how to report it, and what happens next.")
+
+
 def code_signing_html() -> str:
     md = (ROOT / "docs" / "code-signing.md").read_text(encoding="utf-8")
     body = markdown.markdown(md, extensions=["tables"])
@@ -153,6 +159,7 @@ def main() -> None:
     index = support_blocks((OUT / "index.html").read_text(encoding="utf-8").replace("<!-- IDEAS -->", tape_html()))
     (OUT / "index.html").write_text(index, encoding="utf-8")
     (OUT / "privacy.html").write_text(privacy_html(), encoding="utf-8")
+    (OUT / "rules.html").write_text(rules_html(), encoding="utf-8")
     (OUT / "credits.html").write_text(credits_html(), encoding="utf-8")
     (OUT / "code-signing.html").write_text(code_signing_html(), encoding="utf-8")
     (OUT / "invite.html").write_text(invite_html(), encoding="utf-8")

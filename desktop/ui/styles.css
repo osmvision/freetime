@@ -2530,6 +2530,10 @@ body:has(> .quiz-backdrop) .game-invite-toast {
   font-weight: 700;
 }
 
+.report-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.feed-main .report-form { margin-top: 12px; border: 0; border-radius: 10px; }
+.reported:not(:empty) { margin-bottom: 26px; }
+
 .chat-head .head-tools {
   display: flex;
   gap: 4px;

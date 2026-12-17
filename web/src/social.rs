@@ -84,6 +84,15 @@ pub fn invoke(
             client.delete_my_account(&session)?;
             Value::Null
         }
+        "report_post" => {
+            client.report_post(&session, arg(args, "id")?, &text("reason")?, &text("details")?)?;
+            Value::Null
+        }
+        "reported_posts" => client.reported_posts(&session)?,
+        "decide_reported_post" => {
+            client.decide_reported_post(&session, arg(args, "report")?, arg(args, "remove")?)?;
+            Value::Null
+        }
         "report_user" => {
             client.report(
                 &session,

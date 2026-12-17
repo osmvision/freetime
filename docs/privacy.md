@@ -53,7 +53,7 @@ To work, the app contacts these services, and only for what you see on screen:
   on them (which emoji, and who). You can edit a message you sent for 15 minutes; it then shows
   "edited", and its earlier versions are kept apart, readable only by the freetime team, so that
   a report can't be emptied by editing. They are deleted with the message or your account.
-- Reports you make.
+- Reports you make: the reason, your details, and for a post of the feed, a copy of its words.
 - Rarely, a surprise the freetime team leaves for your account only (shown once when you open the
   app): its words, if any, and when you opened it. It is part of your data export once opened, and
   deleted with your account.
@@ -134,7 +134,8 @@ Closed reports and their photos are deleted after one year. Deleting your accoun
   encrypted on disk by our hosting provider, but they are **not end-to-end encrypted**: the people
   who run freetime could technically access them. We only do so to handle a report you or the other
   person made, or when the law requires it.
-- Reports are read only by the freetime team. The reported person is not told who reported them.
+- Reports are read only by the freetime team. The reported person is not told who reported them. A post
+  you report disappears from your feed, and for a serious reason, from everyone's except its author's, until the team has looked.
 
 **Where**
 
@@ -151,7 +152,7 @@ in keeping the service safe (reports, rate limits, blocking).
 
 As long as your account exists. Deleting a message removes it. Deleting your account removes your
 login, profile, friendships, blocks, the messages you sent and your assistant count, immediately. Reports are kept for up
-to one year after they are handled.
+to one year after they are handled, with the copy of a reported post but without your name on it.
 
 ## Your rights
 

@@ -606,6 +606,24 @@ impl Client {
         Ok(())
     }
 
+    /// Reports a friend's post. It leaves your feed at once.
+    pub fn report_post(&self, s: &Session, id: i64, reason: &str, details: &str) -> Result<()> {
+        let details: String = details.chars().filter(|c| !c.is_control()).take(500).collect();
+        self.call("POST", "/rest/v1/rpc/report_post", Some(&s.access_token), Some(&json!({ "p_post": id, "p_reason": reason, "p_details": details })), None)?;
+        Ok(())
+    }
+
+    /// Admins only: the reported posts waiting for a decision.
+    pub fn reported_posts(&self, s: &Session) -> Result<Value> {
+        self.call("POST", "/rest/v1/rpc/reported_posts", Some(&s.access_token), Some(&json!({})), None)
+    }
+
+    /// Admins only: keeps or removes the post of a report.
+    pub fn decide_reported_post(&self, s: &Session, report: i64, remove: bool) -> Result<()> {
+        self.call("POST", "/rest/v1/rpc/decide_reported_post", Some(&s.access_token), Some(&json!({ "p_report": report, "p_remove": remove })), None)?;
+        Ok(())
+    }
+
     /// Turns a reaction on or off; returns whether it's on now.
     pub fn toggle_reaction(&self, s: &Session, post: i64, emoji: &str) -> Result<bool> {
         if !matches!(emoji, "fire" | "laugh" | "eyes" | "clap") {

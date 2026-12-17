@@ -128,3 +128,21 @@ pub fn together_streaks(state: State<'_, AppState>) -> Res<std::collections::Has
     let today = chrono::Local::now().date_naive();
     Ok(freetime_core::streaks::by_friend(weeks, today))
 }
+
+#[tauri::command(async)]
+pub fn report_post(state: State<'_, AppState>, id: i64, reason: String, details: String) -> Res<()> {
+    let s = live_session(&state)?;
+    Client::new().map_err(err)?.report_post(&s, id, &reason, &details).map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn reported_posts(state: State<'_, AppState>) -> Res<serde_json::Value> {
+    let s = live_session(&state)?;
+    Client::new().map_err(err)?.reported_posts(&s).map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn decide_reported_post(state: State<'_, AppState>, report: i64, remove: bool) -> Res<()> {
+    let s = live_session(&state)?;
+    Client::new().map_err(err)?.decide_reported_post(&s, report, remove).map_err(err)
+}

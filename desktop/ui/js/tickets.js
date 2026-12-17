@@ -4,6 +4,7 @@
 import { api } from './api.js';
 import { btn, emptyState, errText, fill, h, icon, pageHead, toast } from './dom.js';
 import { t } from './i18n.js';
+import { REASONS } from './report.js';
 import { ticketPhotoSrc } from './support-photos.js';
 
 const FILTERS = [
@@ -21,13 +22,50 @@ let filter = 'open';
 /** The number of open tickets, for the tab's badge (0 when it can't be read). */
 export async function openCount() {
   try {
-    return (await api.supportTickets('open')).length;
+    const [tickets, posts] = await Promise.all([api.supportTickets('open'), api.reportedPosts().catch(() => [])]);
+    return tickets.length + posts.length;
   } catch {
     return 0;
   }
 }
 
+/** The posts of the feed somebody reported. Resolves to how many are waiting. */
+async function reportedPosts(box, reload) {
+  let posts;
+  try {
+    posts = await api.reportedPosts();
+  } catch (e) {
+    fill(box, h('p', { class: 'hint' }, errText(e)));
+    return 0;
+  }
+  if (!posts.length) return 0;
+  const decide = (r, remove, label, icon, done) => btn({ label, icon, small: true, onclick: async (e) => {
+    e.currentTarget.disabled = true;
+    try {
+      await api.decideReportedPost(r.id, remove);
+      toast(done, 'ok');
+    } catch (err) {
+      toast(errText(err), 'error');
+    }
+    reload();
+  } });
+  const names = Object.fromEntries(REASONS);
+  fill(box, h('h2', {}, 'Reported posts'), posts.map((r) => h(
+    'article',
+    { class: 'ticket' },
+    h('p', { class: 'ticket-meta' }, h('strong', {}, names[r.reason] ?? r.reason), h('span', { translate: 'no' }, r.author_name ?? ''), h('span', { class: 'figures' }, when(r.created_at))),
+    h('p', { class: 'ticket-message', translate: 'no' }, [r.title, r.note].filter(Boolean).join(' — ')),
+    r.details ? h('p', { class: 'hint', translate: 'no' }, r.details) : null,
+    r.still_there ? null : h('p', { class: 'hint' }, 'This post is already deleted.'),
+    h('div', { class: 'report-foot' }, r.still_there
+      ? [decide(r, false, 'Keep the post', 'check', 'The post stays'), decide(r, true, 'Remove the post', 'trash-2', 'The post is removed')]
+      : decide(r, true, 'Close', 'check', 'Report closed')),
+  )));
+  return posts.length;
+}
+
 export async function render(root, ctx) {
+  const reported = h('div', { class: 'tickets reported' });
   const list = h('div', { class: 'tickets', 'aria-live': 'polite' }, h('div', { class: 'ghost', style: 'height:240px' }));
   const tabs = h(
     'div',
@@ -56,9 +94,11 @@ export async function render(root, ctx) {
       'Problems people reported with “Report a problem”. Only admins see this tab.',
       btn({ label: 'Refresh', icon: 'refresh-cw', kind: 'quiet', small: true, onclick: () => render(root, ctx) }),
     ),
+    reported,
     tabs,
     list,
   );
+  const posts = await reportedPosts(reported, () => render(root, ctx));
 
   let tickets;
   try {
@@ -67,7 +107,7 @@ export async function render(root, ctx) {
     fill(list, emptyState({ icon: 'triangle-alert', title: 'Tickets couldn’t be loaded', text: errText(e) }));
     return;
   }
-  ctx?.setTickets?.(filter === 'open' ? tickets.length : undefined);
+  ctx?.setTickets?.(filter === 'open' ? tickets.length + posts : undefined);
   if (!tickets.length) {
     fill(list, emptyState({ icon: 'check', title: filter === 'open' ? 'No open tickets' : 'Nothing here', text: 'New reports show up here as soon as they are sent.' }));
     return;

@@ -170,6 +170,9 @@ export const api = {
   setNotifyMessages: (enabled) => invoke('set_notify_messages', { enabled }),
   exportMyData: () => invoke('export_my_data'),
   deleteMyAccount: () => invoke('delete_my_account'),
+  reportPost: (id, reason, details) => invoke('report_post', { id, reason, details }),
+  reportedPosts: () => invoke('reported_posts'),
+  decideReportedPost: (report, remove) => invoke('decide_reported_post', { report, remove }),
   reportUser: (userId, reason, details, messageIds) => invoke('report_user', { userId, reason, details, messageIds }),
   // "Report a problem" (works signed out) and the admins' Tickets tab.
   sendSupportTicket: (ticket) => invoke('send_support_ticket', { ticket }),

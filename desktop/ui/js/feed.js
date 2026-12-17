@@ -8,6 +8,7 @@ import { avatar } from './avatars.js';
 import { btn, emptyState, errText, fill, h, icon, pageHead, toast } from './dom.js';
 import { locale } from './i18n.js';
 import { photo } from './photos.js';
+import { reportForm } from './report.js';
 
 /** The reactions: what the database calls them, the drawing, the word. */
 const REACTIONS = [
@@ -87,6 +88,7 @@ function storePicture(id = '') {
 
 function postCard(p, ctx, reload) {
   const [kindIcon, kindLabel] = KIND[p.kind] ?? [];
+  const extra = h('div');
   const stub = kindIcon
     ? h('div', { class: 'feed-stub plain' }, icon(kindIcon))
     : h('div', { class: 'feed-stub' }, photo({ id: p.idea_id, image: storePicture(p.idea_id), category: p.category, title: p.title }));
@@ -119,7 +121,7 @@ function postCard(p, ctx, reload) {
                 }
               },
             })
-          : null,
+          : btn({ label: 'Report this post', icon: 'flag', kind: 'quiet', small: true, square: true, onclick: () => report(p, extra, reload) }),
       ),
       // Idea titles go through the ideas dictionary (protected); badge titles through the normal one.
       h('h3', { class: p.kind === 'badge' ? 'feed-what feed-badge' : 'feed-what' }, p.title),
@@ -128,8 +130,41 @@ function postCard(p, ctx, reload) {
         : null,
       p.note ? h('p', { class: 'feed-note', translate: 'no' }, p.note) : null,
       h('div', { class: 'feed-foot' }, reactions(p), p.own ? null : answers(p, ctx)),
+      extra,
     ),
   );
+}
+
+/** The report first, then the offer to block: once blocked, there would be nothing left to report. */
+function report(p, box, reload) {
+  if (box.firstChild) return box.replaceChildren();
+  box.replaceChildren(reportForm({
+    title: 'Report this post to the freetime team',
+    send: (reason, details) => api.reportPost(p.id, reason, details),
+    onDone: () => {
+      box.replaceChildren(h(
+        'div',
+        { class: 'report-form', role: 'status' },
+        h('strong', {}, 'You won’t see this post again.'),
+        h(
+          'div',
+          { class: 'report-foot' },
+          btn({ label: 'Done', small: true, onclick: reload }),
+          btn({ label: `Block ${p.display_name}`, icon: 'ban', kind: 'quiet', small: true, onclick: async () => {
+            try {
+              await api.blockUser(p.author);
+              toast(`${p.display_name} blocked`, 'ok');
+              reload();
+            } catch (e) {
+              toast(errText(e), 'error');
+            }
+          } }),
+        ),
+      ));
+      box.querySelector('button').focus();
+    },
+  }));
+  box.querySelector('button').focus();
 }
 
 /** What a friend's post leads to: doing it yourself, or talking about it. */

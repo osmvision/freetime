@@ -9,6 +9,7 @@ import { locale, t } from './i18n.js';
 import { avatar } from './avatars.js';
 import { btn, emptyState, errText, fill, h, icon, pageHead, toast } from './dom.js';
 import { groupAvatar, groupEditor, groupMembers } from './message-groups.js';
+import { REASONS } from './report.js';
 
 const POLL_MS = 3000;
 const LIST_MS = 20000;
@@ -616,17 +617,6 @@ function startEdit(entry) {
 }
 
 // ---------------------------------------------------------------- report and block
-
-const REASONS = [
-  ['harassment', 'Harassment'],
-  ['spam', 'Spam'],
-  ['hate', 'Hate'],
-  ['sexual', 'Sexual content'],
-  ['violence', 'Violence or threats'],
-  ['self_harm', 'Self-harm'],
-  ['impersonation', 'Pretending to be someone'],
-  ['other', 'Something else'],
-];
 
 /** The report form: a reason, optional details, and optionally their last messages. */
 function reportBox(friend) {
