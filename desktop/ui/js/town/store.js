@@ -88,3 +88,8 @@ export function openTown(w = 14, h = 8, onMore = null) {
 export function changeTown(work) {
   return inTurn(() => change(work));
 }
+
+/** Deletes the saved town. What you did still gives its landmarks to the next one. */
+export function deleteTown() {
+  return inTurn(() => api.deleteTown());
+}

@@ -237,6 +237,35 @@ test('Town opens on the town, with the badges and the history beside it', async 
   await expect(page.locator('.town-picture svg')).toBeVisible();
 });
 
+test('a stamp says which landmark it gives, and deleting the town gives them all back', async ({ page }) => {
+  await openApp(page);
+  await page.locator('.coupon').getByRole('button', { name: 'Start' }).first().click();
+  await page.locator('.now-strip').getByRole('button', { name: 'I’m done' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Stamp your ticket' });
+  await dialog.getByRole('button', { name: /^Stamp/ }).first().click();
+  await expect(dialog.getByRole('status').filter({ hasText: 'for your town' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Loved it' }).click();
+  await expect(dialog).toHaveCount(0);
+
+  await page.locator('[data-view="history"]').click();
+  await expect(page.locator('.town-waiting .town-count')).toHaveText(['1']);
+  await page.evaluate(async () => {
+    const { changeTown } = await import('/js/town/store.js');
+    const R = await import('/js/town/rules.js');
+    await changeTown((town) => R.place(town, 0, 0, Object.entries(R.tray(town)).find(([, list]) => list.length)[0]));
+  });
+  expect((await cells(page))[1]).not.toBeNull();
+
+  await page.locator('.nav [data-view="settings"]').click();
+  await page.getByRole('button', { name: 'Delete my town' }).click();
+  expect((await cells(page))[1], 'one press is not enough').not.toBeNull();
+  await page.getByRole('button', { name: 'Click again to delete it for good' }).click();
+  await expect(page.getByText('Your town is deleted')).toBeVisible();
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('freetime.web.town')))).toEqual([]);
+  await page.locator('[data-view="history"]').click();
+  await expect(page.locator('.town-waiting .town-count')).toHaveText(['1']);
+});
+
 test('your town: the keyboard alone, with every square read out', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openTab(page);

@@ -13,13 +13,15 @@ control.
 ## On your PC (always)
 
 Settings, your picks history and ratings, the marks of your stamps (where you pressed, the tilt and
-the ink), your "not now" answers on Discover ("too long",
+the ink), your paper town, your "not now" answers on Discover ("too long",
 "already done", "another time"), your Discover shortcuts, imported Steam games, cached store and
 video lists, evening reminders, and friends added by code are stored in your Windows user folders
 (`%APPDATA%\freetime`). They never leave your PC unless you send something yourself. "Open data
 folder" in Settings shows them; deleting that folder removes them. Next to your history, freetime keeps
 its previous version (`history.json.bak`) and, if the file is ever damaged, a copy of it
 (`history.json.damaged`): to delete your history by hand, delete these too.
+Your town is in `town.json` (in the browser: in its storage), with the same copies beside it. "Delete my town" in Settings
+removes them all, and the copy people can visit if this device showed it and you are signed in.
 
 To work, the app contacts these services, and only for what you see on screen:
 

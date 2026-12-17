@@ -88,6 +88,11 @@ pub fn set_aside(text: &str) -> Result<bool> {
     set_aside_at(&path(), text)
 }
 
+/// Deletes the town with everything kept beside it: its backup and the damaged ones.
+pub fn delete() -> Result<()> {
+    delete_at(&path())
+}
+
 fn read_at(path: &Path) -> Result<Saved> {
     Ok(Saved { town: text_of(path)?, backup: text_of(&path.with_file_name("town.bak.json"))? })
 }
@@ -133,6 +138,23 @@ fn set_aside_at(path: &Path, text: &str) -> Result<bool> {
     }
     move_aside(path)?;
     Ok(true)
+}
+
+fn delete_at(path: &Path) -> Result<()> {
+    let _one = CHANGING.lock().unwrap_or_else(|e| e.into_inner());
+    let folder = path.parent().context("no folder")?;
+    // The backup goes first: alone, it would bring the town back.
+    let mut files = vec![path.with_file_name("town.bak.json"), path.to_path_buf()];
+    files.extend(fs::read_dir(folder).into_iter().flatten().flatten().map(|f| f.path()).filter(|f| {
+        f.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("town.damaged") && n.ends_with(".json"))
+    }));
+    for file in files {
+        match fs::remove_file(&file) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e).with_context(|| format!("deleting {}", file.display())),
+            _ => {}
+        }
+    }
+    Ok(())
 }
 
 /// Under a name of its own each time: an older damaged town may still be wanted.
@@ -305,6 +327,20 @@ mod tests {
         assert!(write_at(&path, Some(cut), TWO).unwrap());
         assert_eq!(read_at(&path).unwrap(), Saved { town: Some(TWO.into()), backup: Some(ONE.into()) });
         assert_eq!(fs::read_to_string(path.with_file_name("town.damaged-2.json")).unwrap(), cut);
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn deleting_leaves_nothing_behind_and_touches_nothing_else() {
+        let path = temp_town("delete");
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        assert!(delete_at(&path).is_ok(), "no town yet");
+        for name in ["town.json", "town.bak.json", "town.damaged.json", "town.damaged-2.json", "history.json"] {
+            fs::write(path.with_file_name(name), ONE).unwrap();
+        }
+        delete_at(&path).unwrap();
+        let left: Vec<_> = fs::read_dir(path.parent().unwrap()).unwrap().map(|f| f.unwrap().file_name()).collect();
+        assert_eq!(left, ["history.json"]);
         fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 

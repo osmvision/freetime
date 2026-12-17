@@ -7,6 +7,7 @@ import { PIECE_NAMES } from './names.js';
 import { KINDS, create, fromOutline, outline } from './rules.js';
 import { sheetShape } from './screen.js';
 import { drawPiece, mountSheet, nightNow } from './sheet.js';
+import { deleteTown } from './store.js';
 
 /** What this device last showed. If the server has something else, another device put it there. */
 const SHOWN = 'freetime.town.shown';
@@ -87,4 +88,15 @@ export async function showSwitch(box, town) {
     ),
     elsewhere ? btn({ label: 'Show this one', small: true, onclick: (e) => act(e.currentTarget, mine, 'People can visit your town') }) : null,
   ));
+}
+
+/** Deletes your town here, and the one people visit if it came from this device. */
+export async function removeTown() {
+  const shown = localStorage.getItem(SHOWN);
+  if (shown && (await api.accountStatus()).signed_in) {
+    const there = fromOutline((await api.visitTown(null)).sheet);
+    if (there && JSON.stringify(outline(there)) === shown) await api.shareTown(null);
+    localStorage.removeItem(SHOWN);
+  }
+  await deleteTown();
 }

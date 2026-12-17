@@ -39,6 +39,7 @@ export const api = {
   // Both resolve to false, with nothing done, when the town is no longer the text given first.
   writeTown: (base, text) => invoke('write_town', { base, text }),
   setTownAside: (text) => invoke('set_town_aside', { text }),
+  deleteTown: () => invoke('delete_town'),
   settings: () => invoke('get_settings'),
   saveSettings: (input) => invoke('save_settings', { input }),
   openDataDir: () => invoke('open_data_dir'),

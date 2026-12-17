@@ -10539,6 +10539,19 @@ body[data-view="messages"] .assistant-panel {
   pointer-events: none;
 }
 
+.stp-earned {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  margin: 0;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.stp-earned .town-piece { width: 36px; height: 36px; }
+
 .stp-question {
   transition: opacity 0.12s;
 }

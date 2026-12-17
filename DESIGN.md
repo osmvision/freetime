@@ -157,8 +157,11 @@ Navy head ("Admit one · Sport" and the ticket date in figures), title, detail, 
 ### Leaves
 Photo with a navy category chip, perforation with notches, title, two-line detail, figures, then Start (outlined), open-link square and a void square.
 
+### Paper town
+Folded-paper pieces drawn as SVG in `town/art.js`, in the `--tw-*` colours, on a white sheet; at night the sheet turns navy and the lamps come on. Landmarks come only from activities you did; houses, trees, paths and water are free. Other people's towns open in the same window, without the tray.
+
 ### Navigation
-Navy top bar. Tabs are caps Barlow Condensed 17px, icon plus label; the active tab is white with a 4px lavender tab-cap along the bar's bottom edge. Alt+1 to 6 and Alt+Q switch tabs. On phones the tabs become a bottom bar of 58px targets, and Settings moves to a button in the top bar.
+Navy top bar. Tabs are caps Barlow Condensed 17px, icon plus label; the active tab is white with a 4px lavender tab-cap along the bar's bottom edge. Alt+1 to 7 and Alt+Q switch tabs. On phones the tabs become a bottom bar of 58px targets, and Settings moves to a button in the top bar.
 
 ### Bar tags
 One-line lavender baggage tags on the right of the top bar: the weather (Lucide sky icon, place, temperature; sky in the tooltip) and sync state (Synced or Syncing, counts in the tooltip, refresh action).

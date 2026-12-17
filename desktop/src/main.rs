@@ -84,6 +84,7 @@ fn main() {
             town::read_town,
             town::write_town,
             town::set_town_aside,
+            town::delete_town,
             quiz::get_quiz,
             quiz::finish_quiz,
             quiz::get_puzzles,

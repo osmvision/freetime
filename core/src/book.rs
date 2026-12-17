@@ -283,6 +283,8 @@ pub struct News {
     pub sets: Vec<NewSet>,
     /// This week's challenge, when this pick completed it.
     pub challenge: Option<&'static str>,
+    /// The kind of landmark it gives the paper town.
+    pub piece: Option<Category>,
     pub stamped: usize,
     pub total: usize,
 }
@@ -309,11 +311,12 @@ pub fn stamp(history: &mut History, catalog: &[Suggestion], id: &str, ts: i64, i
     let i = history.entries.iter().position(|e| e.id == id && e.ts == ts)?;
     let fresh = history.entries[i].stamp(imprint);
     let with = book(history, catalog, now);
-    let mut news = News { first: false, badges: Vec::new(), sets: Vec::new(), challenge: None, stamped: with.stamped, total: with.total };
+    let mut news = News { first: false, badges: Vec::new(), sets: Vec::new(), challenge: None, piece: None, stamped: with.stamped, total: with.total };
     if !fresh {
         return Some(news);
     }
 
+    news.piece = crate::town::earned(history, false, now.timestamp()).iter().find(|p| p.id == id && p.ts == ts).map(|p| p.kind);
     let entry = history.entries.remove(i);
     let without = book(history, catalog, now);
     news.first = !history.entries.iter().any(|e| e.id == id && done(e));
@@ -500,7 +503,7 @@ mod tests {
         assert_eq!((n.stamped, n.total), (1, book(&h, &cat, now).total));
 
         let again = stamp(&mut h, &cat, "idea:run-5k", t, Imprint::default(), now).unwrap();
-        assert_eq!(again, News { first: false, badges: vec![], sets: vec![], challenge: None, ..n });
+        assert_eq!(again, News { first: false, piece: None, badges: vec![], sets: vec![], challenge: None, ..n });
         assert_eq!(h.entries[0].imprint, Some(MARK), "the first mark stays");
         assert!(stamp(&mut h, &cat, "idea:run-5k", t + 1, MARK, now).is_none(), "no such pick");
     }

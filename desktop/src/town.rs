@@ -29,3 +29,8 @@ pub fn write_town(base: Option<String>, text: String) -> Res<bool> {
 pub fn set_town_aside(text: String) -> Res<bool> {
     town::set_aside(&text).map_err(err)
 }
+
+#[tauri::command(async)]
+pub fn delete_town() -> Res<()> {
+    town::delete().map_err(err)
+}

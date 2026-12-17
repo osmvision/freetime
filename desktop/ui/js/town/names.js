@@ -6,6 +6,13 @@ export const PIECE_NAMES = {
   field: 'Playing field', workshop: 'Workshop', greenhouse: 'Greenhouse', arcade: 'Arcade', garden: 'Garden',
 };
 
+/** Said when a stamp gives a landmark. */
+export const PIECE_EARNED = {
+  cafe: 'A café for your town', library: 'A library for your town', cinema: 'A cinema for your town',
+  square: 'A town square for your town', field: 'A playing field for your town', workshop: 'A workshop for your town',
+  greenhouse: 'A greenhouse for your town', arcade: 'An arcade for your town',
+};
+
 export const REACTION_NAMES = {
   arch: 'an arch', terrace: 'a row of houses', tower: 'a tower', skybridge: 'a bridge between towers',
   lighthouse: 'a lighthouse', garden: 'a hidden garden', street: 'street lamps', tables: 'tables outside',

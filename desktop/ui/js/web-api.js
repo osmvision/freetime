@@ -188,6 +188,10 @@ const TOWN = {
     localStorage.removeItem(TOWN_STORE);
     return true;
   },
+  delete_town() {
+    for (const key of [TOWN_BACKUP, TOWN_STORE, TOWN_DAMAGED]) localStorage.removeItem(key);
+    return null;
+  },
 };
 
 function whole(text) {
