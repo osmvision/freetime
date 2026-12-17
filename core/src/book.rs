@@ -95,7 +95,7 @@ pub fn daily<'a>(catalog: &'a [Suggestion], day: NaiveDate) -> Option<&'a Sugges
     Some(ideas[i])
 }
 
-fn local_day(ts: i64) -> Option<NaiveDate> {
+pub(crate) fn local_day(ts: i64) -> Option<NaiveDate> {
     Local.timestamp_opt(ts, 0).single().map(|d| d.date_naive())
 }
 

@@ -26,6 +26,7 @@ pub mod region;
 pub mod scoring;
 pub mod store;
 pub mod streaks;
+pub mod town;
 pub mod wrapped;
 pub mod vdf;
 pub mod weather;

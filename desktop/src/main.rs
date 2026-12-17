@@ -11,6 +11,7 @@ mod quiz;
 mod ranked;
 mod share;
 mod support;
+mod town;
 mod updates;
 
 fn main() {
@@ -79,6 +80,10 @@ fn main() {
             book::get_today,
             book::game_idea,
             book::guess_round,
+            town::town_earned,
+            town::read_town,
+            town::write_town,
+            town::set_town_aside,
             quiz::get_quiz,
             quiz::finish_quiz,
             quiz::get_puzzles,

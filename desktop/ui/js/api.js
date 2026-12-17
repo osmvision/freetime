@@ -33,6 +33,12 @@ export const api = {
   // "I'm done": keeps the mark of your stamp and returns what it brought (badges, full sets, challenge).
   stampPick: (id, ts, imprint) => invoke('stamp_pick', { id, ts, imprint }),
   history: () => invoke('get_history'),
+  // The paper town, through town/store.js only. `dayOne`: old, never answered activities count too, once.
+  townEarned: (dayOne) => invoke('town_earned', { dayOne }),
+  readTown: () => invoke('read_town'),
+  // Both resolve to false, with nothing done, when the town is no longer the text given first.
+  writeTown: (base, text) => invoke('write_town', { base, text }),
+  setTownAside: (text) => invoke('set_town_aside', { text }),
   settings: () => invoke('get_settings'),
   saveSettings: (input) => invoke('save_settings', { input }),
   openDataDir: () => invoke('open_data_dir'),

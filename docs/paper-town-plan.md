@@ -1,6 +1,6 @@
 # Paper town: from prototype to a real part of freetime
 
-Status: plan, December 2026. The rules (phase 1) are written; their results are in section 3. Details phase 5 of [fun-plan.md](fun-plan.md), whose rules all apply.
+Status: plan, December 2026. The rules (phase 1) and the saving (phase 2) are written; nothing shows yet. Results in section 3. Details phase 5 of [fun-plan.md](fun-plan.md), whose rules all apply.
 The prototype is in [prototypes/paper-town](../prototypes/paper-town/TEST.md): 14 neighbour reactions, plain grey shapes.
 
 ## In short
@@ -177,8 +177,13 @@ their title (never their id and time, which stop them from being given twice); 1
 
 Damage, old files, export and deletion:
 
-- `History::load` replaces a file it cannot read with an empty history. The town must not copy that. It writes to a temporary file
-  and renames it, keeps the previous version as `town.bak.json`, and sets a damaged file aside instead of overwriting it.
+- `History::load` used to replace a file it cannot read with an empty history. The town must not do that. It writes to a temporary file
+  and renames it, keeps the previous version as `town.bak.json`, and sets a damaged file aside (`town.damaged.json`, then
+  `town.damaged-2.json`...) instead of overwriting it. (Since 0.7, `History` does much the same; the town uses its helper, `store.rs`.)
+- Two windows or tabs: a write says which text it started from, and is refused if the file has changed since. The change is then made
+  again on the new text (`town/store.js`), so neither window undoes the other.
+- The web version keeps the same three texts, under the town key and the same key with `.bak` and `.damaged`.
+- The history only keeps 500 entries, so the pieces must be asked for **after each stamp or rating**, not only when the town opens.
 - `version` goes up by one for each change, with a small tested function for each step. A file from a newer freetime opens to look at
   and is never written over.
 - The prototype's saved town is not imported: it belongs to a page outside the app.
