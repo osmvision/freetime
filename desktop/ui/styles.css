@@ -2530,6 +2530,10 @@ body:has(> .quiz-backdrop) .game-invite-toast {
   font-weight: 700;
 }
 
+.report-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.feed-main .report-form { margin-top: 12px; border: 0; border-radius: 10px; }
+.reported:not(:empty) { margin-bottom: 26px; }
+
 .chat-head .head-tools {
   display: flex;
   gap: 4px;
@@ -3856,6 +3860,10 @@ body[data-view="messages"] .assistant-panel {
   border-radius: var(--r-control);
   background: none;
   color: var(--text-3);
+}
+
+@media (pointer: coarse) {
+  .assistant-tool { width: 44px; height: 44px; }
 }
 
 .assistant-tool:hover {

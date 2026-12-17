@@ -8,6 +8,7 @@
 import { api, listen } from './api.js';
 import { currentLang, t } from './i18n.js';
 import { categoryIcon, errText, fill, h, icon, toast } from './dom.js';
+import { openProblemReport } from './problem.js';
 
 // One conversation per account (`<prefix><account id>`), and one for when nobody is signed in.
 const STORE_PREFIX = 'freetime.assistant.v2.';
@@ -292,6 +293,17 @@ function bubble(m, index) {
           onclick: () => navigator.clipboard.writeText(m.content).then(() => toast('Copied', 'ok', 1600)).catch(() => {}),
         },
         icon('copy'),
+      ),
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'assistant-tool',
+          title: 'Report this answer',
+          'aria-label': 'Report this answer',
+          onclick: () => openProblemReport('assistant', m.content),
+        },
+        icon('flag'),
       ),
     );
   }

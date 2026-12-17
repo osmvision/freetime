@@ -83,12 +83,19 @@ export function updatesBody() {
   ];
   const version = h('span', { translate: 'no' }, '…');
   const box = h('input', { type: 'checkbox' });
+  const auto = h('div', {},
+    h('label', { class: 'check' }, box, 'Check for updates automatically (asks before installing)'),
+    h('p', { class: 'hint' }, 'New versions come from freetime’s GitHub releases and are signed: anything else is refused.'));
   const result = h('div', { class: 'update-result' });
   api
     .updateStatus()
     .then((s) => {
       version.textContent = s.current;
       box.checked = s.auto;
+      if (s.store) {
+        check.remove();
+        auto.replaceWith(h('p', { class: 'hint' }, 'The Microsoft Store keeps freetime up to date.'));
+      }
     })
     .catch(() => {});
   box.addEventListener('change', async () => {
@@ -123,6 +130,6 @@ export function updatesBody() {
   return [
     h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Version'), h('div', { class: 'row update-version' }, version, check)),
     result,
-    h('label', { class: 'check' }, box, 'Check for updates automatically (asks before installing)'),
+    auto,
   ];
 }

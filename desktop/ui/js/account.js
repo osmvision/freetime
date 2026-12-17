@@ -6,6 +6,7 @@ import { invalidatePrefs } from './feed.js';
 import { forgetAssistantChat } from './assistant.js';
 import { AVATAR_COLORS, AVATAR_ICONS, avatar, loadProfilePhoto, prepareProfilePhoto } from './avatars.js';
 import { btn, errText, fill, h, icon, toast } from './dom.js';
+import { RULES_URL } from './report.js';
 
 /** Renders the Profile section into `box`. `onChange()` runs after sign-in, sign-out or a save. */
 export async function profileSection(box, onChange = () => {}) {
@@ -361,6 +362,7 @@ function yourData(box, onChange) {
       'div',
       { class: 'row' },
       exportBtn,
+      btn({ label: 'The rules', icon: 'shield', small: true, kind: 'quiet', onclick: () => api.open(RULES_URL).catch((e) => toast(errText(e), 'error')) }),
       btn({ label: 'Privacy policy', icon: 'shield', small: true, kind: 'quiet', onclick: () => api.open(PRIVACY_URL).catch((e) => toast(errText(e), 'error')) }),
       btn({
         label: 'Delete my account',

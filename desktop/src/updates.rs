@@ -24,13 +24,32 @@ pub struct UpdateInfo {
 pub struct UpdateStatus {
     pub current: String,
     pub auto: bool,
+    pub store: bool,
 }
 
 /// Debug builds (cargo run) never update themselves.
 const ENABLED: bool = !cfg!(debug_assertions);
 
+/// Installed from the Microsoft Store (or any MSIX package): the Store updates it, never the app.
+#[cfg(windows)]
+pub fn in_store() -> bool {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetCurrentPackageFullName(length: *mut u32, name: *mut u16) -> i32;
+    }
+    const APPMODEL_ERROR_NO_PACKAGE: i32 = 15700;
+    let mut length = 0;
+    // SAFETY: with a zero length, the name may be null; only the length is written.
+    unsafe { GetCurrentPackageFullName(&mut length, std::ptr::null_mut()) != APPMODEL_ERROR_NO_PACKAGE }
+}
+
+#[cfg(not(windows))]
+pub fn in_store() -> bool {
+    false
+}
+
 async fn find(app: &AppHandle) -> Res<Option<tauri_plugin_updater::Update>> {
-    if !ENABLED {
+    if !ENABLED || in_store() {
         return Ok(None);
     }
     let updater = app.updater().map_err(|e| e.to_string())?;
@@ -39,6 +58,9 @@ async fn find(app: &AppHandle) -> Res<Option<tauri_plugin_updater::Update>> {
 
 /// The background check: quiet on errors (offline, no release yet), an event when there's one.
 pub fn watch(app: AppHandle) {
+    if in_store() {
+        return;
+    }
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_secs(30));
         loop {
@@ -57,6 +79,7 @@ pub fn update_status(app: AppHandle) -> Res<UpdateStatus> {
     Ok(UpdateStatus {
         current: app.package_info().version.to_string(),
         auto: Config::load().map_err(|e| e.to_string())?.check_updates,
+        store: in_store(),
     })
 }
 

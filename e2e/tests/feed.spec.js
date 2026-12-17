@@ -38,6 +38,12 @@ async function signIn(page, server) {
     share_post: () => 99,
     delete_post: ({ id }) => { server.feed = server.feed.filter((p) => p.id !== id); return null; },
     toggle_reaction: () => true,
+    report_post: ({ id }) => { server.feed = server.feed.filter((p) => p.id !== id); return null; },
+    block_user: () => null,
+    support_is_admin: () => Boolean(server.admin),
+    support_tickets: () => [],
+    reported_posts: () => server.reported ?? [],
+    decide_reported_post: ({ report }) => { server.reported = server.reported.filter((r) => r.id !== report); return null; },
     social_overview: () => ({ friends: [], conversations: [] }),
     my_matches: () => [], my_duels: () => [], invites: () => [], tower_duels: () => ({ supported: false, duels: [] }),
   };
@@ -49,7 +55,7 @@ async function signIn(page, server) {
       const { authorization, ...headers } = route.request().headers();
       return route.continue({ headers });
     }
-    if (['post_activity', 'share_post', 'delete_post', 'toggle_reaction'].includes(cmd)) server.calls.push({ cmd, args });
+    if (['post_activity', 'share_post', 'delete_post', 'toggle_reaction', 'report_post', 'block_user', 'decide_reported_post'].includes(cmd)) server.calls.push({ cmd, args });
     if (cmd === 'post_activity' && server.fail > 0) {
       server.fail -= 1;
       return route.fulfill({ status: 502, json: { error: 'network error: connection failed' } });
@@ -242,6 +248,41 @@ test('feed: a reaction the server never heard of is taken back', async ({ page }
   await funny.click();
   await expect(page.locator('.toasts')).toContainText('network error');
   await expect(funny).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('feed: reporting a friend’s post takes it away, then offers to block', async ({ page }) => {
+  const server = { feed: [post({ title: 'A bad one' }), post({ own: true, author: 'me', title: 'Mine', counts: {} })] };
+  const errors = await open(page, server);
+  await openFeed(page);
+  await expect(page.locator('.feed-post')).toHaveCount(2);
+  await expect(page.getByRole('button', { name: 'Report this post' })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Report this post' }).click();
+  const form = page.locator('.report-form');
+  await form.getByRole('button', { name: 'Send report' }).click();
+  expect(server.calls).toEqual([]);
+  await form.getByRole('button', { name: 'Hate', exact: true }).click();
+  await form.getByLabel('Details').fill('Read it');
+  await form.getByRole('button', { name: 'Send report' }).click();
+  await expect(form).toContainText('You won’t see this post again.');
+  await form.getByRole('button', { name: 'Block Sam' }).click();
+  await expect(page.locator('.feed-post')).toHaveCount(1);
+  expect(server.calls.map((c) => c.cmd)).toEqual(['report_post', 'block_user']);
+  expect(server.calls[0].args).toMatchObject({ reason: 'hate', details: 'Read it' });
+  expect(errors).toEqual([]);
+});
+
+test('feed: an admin keeps or removes a reported post', async ({ page }) => {
+  const reported = (id, over) => ({ id, reason: 'hate', details: 'Look', created_at: new Date().toISOString(), author_name: 'Sam', title: 'A bad one', note: 'ugh', still_there: true, ...over });
+  const server = { admin: true, reported: [reported(1), reported(2, { title: 'A fine one' })] };
+  const errors = await open(page, server);
+  await page.getByRole('button', { name: /Tickets/ }).first().click();
+  const box = page.locator('.reported');
+  await box.locator('.ticket', { hasText: 'A bad one' }).getByRole('button', { name: 'Remove the post' }).click();
+  await expect(box.locator('.ticket')).toHaveCount(1);
+  await box.getByRole('button', { name: 'Keep the post' }).click();
+  await expect(box.locator('.ticket')).toHaveCount(0);
+  expect(server.calls.map((c) => c.args)).toEqual([{ report: 1, remove: true }, { report: 2, remove: false }]);
+  expect(errors).toEqual([]);
 });
 
 test('feed: from History, during the week, in a window of its own', async ({ page }) => {

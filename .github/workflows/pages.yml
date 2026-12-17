@@ -9,6 +9,7 @@ on:
     paths:
       - 'site/**'
       - 'docs/privacy.md'
+      - 'docs/rules.md'
       - 'docs/code-signing.md'
       - 'core/data/activities.toml'
       - 'desktop/ui/img/ideas/**'

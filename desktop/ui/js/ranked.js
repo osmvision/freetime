@@ -6,6 +6,7 @@ import { api } from './api.js';
 import { avatar } from './avatars.js';
 import { btn, emptyState, errText, fill, h, icon, pageHead, toast } from './dom.js';
 import { locale } from './i18n.js';
+import { reportForm } from './report.js';
 import { visitTown } from './town/visit.js';
 
 let scope = 'friends';
@@ -243,46 +244,6 @@ function streakBlock(s, name) {
   );
 }
 
-const REASONS = [
-  ['harassment', 'Harassment'],
-  ['spam', 'Spam'],
-  ['hate', 'Hate'],
-  ['sexual', 'Sexual content'],
-  ['impersonation', 'Pretending to be someone'],
-  ['other', 'Something else'],
-];
-
-function reportForm(c, onDone) {
-  let reason = null;
-  const reasons = h('div', { class: 'reasons', role: 'group', 'aria-label': 'Reason' });
-  const paint = () => reasons.replaceChildren(...REASONS.map(([id, label]) => h('button', { type: 'button', 'aria-pressed': String(reason === id), onclick: () => { reason = id; paint(); } }, label)));
-  paint();
-  const details = h('input', { class: 'input', type: 'text', maxlength: 500, placeholder: 'What happened? (optional)', 'aria-label': 'Details' });
-  return h(
-    'div',
-    { class: 'report-form' },
-    h('strong', {}, 'Report this player to the freetime team'),
-    reasons,
-    details,
-    btn({
-      label: 'Send report',
-      icon: 'flag',
-      kind: 'primary',
-      small: true,
-      onclick: async () => {
-        if (!reason) return toast('Pick a reason first');
-        try {
-          await api.reportUser(c.id, reason, details.value, []);
-          toast('Report sent. Thank you: the freetime team will look at it.', 'ok', 6000);
-          onDone();
-        } catch (e) {
-          toast(errText(e), 'error', 6000);
-        }
-      },
-    }),
-  );
-}
-
 export async function openCard(userId, ctx) {
   let data;
   try {
@@ -327,7 +288,11 @@ export async function openCard(userId, ctx) {
   }
   actions.push(visitBtn(person, ctx, { onclick: () => { close(); visitTown(person, ctx); } }));
   if (!c.me) {
-    actions.push(btn({ label: 'Report', icon: 'flag', kind: 'quiet', small: true, onclick: () => fill(extra, reportForm(c, close)) }));
+    actions.push(btn({ label: 'Report', icon: 'flag', kind: 'quiet', small: true, onclick: () => fill(extra, reportForm({
+      title: 'Report this player to the freetime team',
+      send: (reason, details) => api.reportUser(c.id, reason, details, []),
+      onDone: close,
+    })) }));
     actions.push(
       btn({
         label: 'Block',

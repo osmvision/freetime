@@ -1,13 +1,15 @@
 // "Support freetime": donation links (support.json). Nothing is sent anywhere: the buttons only
 // open the page in the browser, and freetime never learns who gave or how much.
 
-import { api } from './api.js';
+import { api, inTauri } from './api.js';
 import { errText, h, icon, toast } from './dom.js';
 
 let links = [];
 
 export async function loadSupport() {
   try {
+    // The Store's rules on donations don't say whether a plain link is allowed: none there.
+    if (inTauri && (await api.updateStatus()).store) return;
     const res = await fetch('support.json');
     const s = res.ok ? await res.json() : {};
     links = [

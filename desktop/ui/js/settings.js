@@ -103,7 +103,7 @@ function draw(root, ctx, s) {
         myIdeasSection(ctx),
         hiddenSection(),
         languageSection(),
-        section('download', 'Updates', inTauri ? 'New versions come from freetime’s GitHub releases and are signed: anything else is refused.' : 'The web version updates when you reopen it.', null, updatesBody()),
+        section('download', 'Updates', inTauri ? null : 'The web version updates when you reopen it.', null, updatesBody()),
         dataSection(s),
         devicesSection(),
         problemSection(),

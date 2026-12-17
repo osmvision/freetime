@@ -56,6 +56,7 @@ const FR = {
   'Export everything, or delete your account and all of it, from the app.': 'Exporte tout, ou supprime ton compte et tout ce qui va avec, depuis l’appli.',
   'Stored in the EU': 'Hébergé dans l’UE',
   'The optional online profile lives in Europe, locked down row by row.': 'Le profil en ligne (facultatif) est en Europe, verrouillé ligne par ligne.',
+  'The rules': 'Les règles',
   'Read the privacy policy': 'Lire la politique de confidentialité',
   Questions: 'Questions',
   'Is it really free?': 'C’est vraiment gratuit ?',

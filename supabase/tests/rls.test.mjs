@@ -2661,8 +2661,8 @@ test('towns: in your export, and deleted with the account', async () => {
   });
 });
 
-test('towns: the migration can be undone', async () => {
-  const file = '20261218120000_towns.sql';
+/** Applies every migration before `file`, then `file`, then its undo: nothing but `changed` was touched, and nothing is left. */
+async function undoes(file, changed, undo) {
   const old = new PGlite();
   await old.exec(readFileSync(join(here, 'supabase-shim.sql'), 'utf8'));
   for (const f of readdirSync(migrations).filter((f) => f.endsWith('.sql') && f < file).sort()) {
@@ -2677,19 +2677,110 @@ test('towns: the migration can be undone', async () => {
   const before = await snapshot();
   await old.exec(readFileSync(join(migrations, file), 'utf8'));
   const after = await snapshot();
-  assert.deepEqual(Object.keys(before).filter((k) => after[k] !== before[k]), ['export_my_data()']);
-  await old.exec(`
-    create or replace function public.export_my_data() returns jsonb
+  assert.deepEqual(Object.keys(before).filter((k) => after[k] !== before[k]).sort(), changed);
+  await old.exec(undo);
+  assert.deepEqual(await snapshot(), before);
+  await old.exec(readFileSync(join(migrations, file), 'utf8'));
+  await old.close();
+}
+
+const EXPORT = `create or replace function public.export_my_data() returns jsonb
     language sql stable security invoker set search_path = ''
     return private.export_my_data_before_presence() || jsonb_build_object('game_presence', (
       select coalesce(jsonb_agg(jsonb_build_object('match', p.match_id, 'seen_at', p.seen_at) order by p.seen_at), '[]'::jsonb)
       from public.match_presence p
       where p.user_id = (select auth.uid())
     )) || private.export_my_tower_duels()
-      || private.export_my_notes();
-    drop function private.export_my_town(), public.visit_town(uuid), public.share_town(jsonb), private.is_town_sheet(jsonb);
-    drop table public.towns;`);
-  assert.deepEqual(await snapshot(), before);
-  await old.exec(readFileSync(join(migrations, file), 'utf8'));
-  await old.close();
+      || private.export_my_notes()`;
+
+test('towns: the migration can be undone', () => undoes('20261218120000_towns.sql', ['export_my_data()'], `
+  ${EXPORT};
+  drop function private.export_my_town(), public.visit_town(uuid), public.share_town(jsonb), private.is_town_sheet(jsonb);
+  drop table public.towns;`));
+
+test('post reports: the migration can be undone', () => {
+  const notes = readFileSync(join(migrations, '20261217120000_feed_notes.sql'), 'utf8');
+  const canSee = notes.match(/create (function private\.can_see_post[\s\S]*?\$\$;)/)[1];
+  return undoes('20261219120000_post_reports.sql', ['export_my_data()', 'private.can_see_post(posts)'], `
+    ${EXPORT} || private.export_my_town();
+    create or replace ${canSee}
+    drop function private.export_my_post_reports(), private.post_is_hidden(bigint), public.report_post(bigint, text, text),
+      public.reported_posts(), public.decide_reported_post(bigint, boolean);
+    drop table public.post_reports;`);
+});
+
+const reportPost = (q, post, reason = 'spam', details = '') => q.rows('select public.report_post($1, $2, $3)', [post, reason, details]);
+const seesPost = async (q, id) => (await q.rows('select id from public.friend_feed(7)')).some((p) => p.id === id);
+const asAdmin = (id) => db.query('insert into private.admins (user_id) values ($1)', [id]);
+
+test('post reports: gone for whoever reports it, and for everyone when it is serious, until an admin has looked', async () => {
+  await withPeople(async ({ step }) => {
+    await befriend(ALICE, BOB);
+    await befriend(ALICE, CAROL);
+    await db.query("update public.friendships set accepted_at = now() - interval '1 day', created_at = now() - interval '1 day'");
+    const { id } = await step(ALICE, (q) => share(q, 'A run'));
+
+    await step(BOB, (q) => reportPost(q, id));
+    await step(BOB, (q) => reportPost(q, id)); // twice is once
+    assert.equal(await step(BOB, (q) => seesPost(q, id)), false);
+    assert.equal(await step(CAROL, (q) => seesPost(q, id)), true);
+
+    await step(CAROL, (q) => reportPost(q, id, 'hate', 'Look at this'));
+    assert.equal(await step(ALICE, (q) => seesPost(q, id)), true, 'its author still sees it');
+    await asAdmin(BOB);
+    const waiting = await step(BOB, (q) => q.rows('select * from public.reported_posts()'));
+    assert.deepEqual(waiting.map((r) => [r.reason, r.details, r.title, r.still_there]), [['spam', '', 'A run', true], ['hate', 'Look at this', 'A run', true]]);
+    assert.equal('reporter' in waiting[0], false);
+
+    await step(BOB, (q) => q.rows('select public.decide_reported_post($1, false)', [waiting[0].id]));
+    assert.equal((await step(BOB, (q) => q.rows('select * from public.reported_posts()'))).length, 0, 'both are closed');
+    assert.equal((await db.query('select count(*)::int as n from public.posts where id = $1', [id])).rows[0].n, 1);
+  });
+});
+
+test('post reports: a serious one hides the post from the others, keeping it shows it again for good', async () => {
+  const DAN = '00000000-0000-4000-8000-00000000000d';
+  await withPeople(async ({ step }) => {
+    await db.query("insert into auth.users (id, email) values ($1, 'd@test')", [DAN]);
+    for (const who of [BOB, CAROL, DAN]) await befriend(ALICE, who);
+    await db.query("update public.friendships set accepted_at = now() - interval '1 day', created_at = now() - interval '1 day'");
+    const { id } = await step(ALICE, (q) => share(q, 'A run'));
+    await step(BOB, (q) => reportPost(q, id, 'sexual'));
+    assert.equal(await step(CAROL, (q) => seesPost(q, id)), false);
+    await asAdmin(DAN);
+    const [first] = await step(DAN, (q) => q.rows('select * from public.reported_posts()'));
+    await step(DAN, (q) => q.rows('select public.decide_reported_post($1, false)', [first.id]));
+    assert.equal(await step(CAROL, (q) => seesPost(q, id)), true);
+    assert.equal(await step(BOB, (q) => seesPost(q, id)), false, 'never again for the one who reported it');
+    await step(CAROL, (q) => reportPost(q, id, 'hate'));
+    assert.equal(await step(DAN, (q) => seesPost(q, id)), true, 'an admin already said it can stay');
+    const [second] = await step(DAN, (q) => q.rows('select * from public.reported_posts()'));
+    await step(DAN, (q) => q.rows('select public.decide_reported_post($1, true)', [second.id]));
+    assert.equal(await step(ALICE, (q) => seesPost(q, id)), false, 'removed for everyone');
+    assert.deepEqual((await db.query('select title, status, post_id from public.post_reports order by id')).rows,
+      [{ title: 'A run', status: 'kept', post_id: null }, { title: 'A run', status: 'removed', post_id: null }]);
+  });
+});
+
+test('post reports: only what you can see, never your own, and only admins read them', async () => {
+  const refusedIn = (step, who, fn, pattern) => step(who, (q) => fails(fn(q), pattern));
+  await withPeople(async ({ step }) => {
+    await befriend(ALICE, BOB);
+    await db.query("update public.friendships set accepted_at = now() - interval '1 day', created_at = now() - interval '1 day'");
+    const { id } = await step(ALICE, (q) => share(q, 'A run'));
+    const read = (q) => q.rows('select * from public.reported_posts()');
+    await refusedIn(step, CAROL, (q) => reportPost(q, id), /post not found/);
+    await refusedIn(step, ALICE, (q) => reportPost(q, id), /post not found/);
+    await refusedIn(step, BOB, (q) => reportPost(q, id, 'because'), /check constraint/);
+    await refusedIn(step, null, (q) => reportPost(q, id), /permission denied/);
+    await step(BOB, (q) => reportPost(q, id, 'spam', 'Why'));
+    await refusedIn(step, BOB, read, /admins only/);
+    await refusedIn(step, BOB, (q) => q.rows('select public.decide_reported_post(1, true)'), /admins only/);
+    await refusedIn(step, BOB, (q) => q.rows('select * from public.post_reports'), /permission denied/);
+    const exported = await step(BOB, async (q) => (await q.one('select public.export_my_data() as d')).d.posts_you_reported);
+    assert.deepEqual(exported.map((r) => [r.title, r.reason, r.details]), [['A run', 'spam', 'Why']]);
+    // Deleting the account of the author doesn't erase the report.
+    await db.query('delete from auth.users where id = $1', [ALICE]);
+    assert.deepEqual((await db.query('select author, title from public.post_reports')).rows, [{ author: null, title: 'A run' }]);
+  });
 });

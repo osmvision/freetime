@@ -348,6 +348,7 @@ details p { padding: 0 0 24px; color: var(--text-2); max-width: 62ch; }
 
 .doc { padding: 64px 0 96px; }
 .doc h1 { font-size: clamp(44px, 7vw, 76px); margin-bottom: 28px; display: block; }
+.doc h1 ~ h1 { margin-top: 72px; }
 .doc h2 { font-size: 32px; margin: 48px 0 14px; }
 .doc h3 { font-size: 24px; margin: 32px 0 10px; }
 .doc p, .doc li { color: var(--text-2); }
