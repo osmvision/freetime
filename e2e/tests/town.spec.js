@@ -1,5 +1,5 @@
-// The paper town in the browser: it has no screen yet, so these tests call the modules the screen will use. What they
-// check is where the town is kept, that it never leaves this browser, and that nothing placed is lost.
+// The paper town in the browser: where it is kept, that it never leaves this browser, that nothing placed is lost, and
+// the screen itself: History > Your town.
 
 import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
@@ -106,4 +106,189 @@ test('two tabs keep what each of them placed, and a full storage loses nothing',
   });
   expect(refused).toBe(true);
   expect(await page.evaluate((key) => localStorage.getItem(key), KEY)).toBe(before);
+});
+
+// ---------------------------------------------------------------- the screen
+
+const DAY = 86400;
+const did = (id, category, title, ago) => (
+  { id, category, title, tags: [], ts: Math.floor(Date.now() / 1000) - ago * DAY, rating: 1, minutes: 30 });
+
+/** Opens the app as someone who did these activities, on History > Your town. */
+async function openTab(page, entries = []) {
+  await openApp(page);
+  await page.evaluate((list) => {
+    const state = JSON.parse(localStorage.getItem('freetime.web.v1'));
+    state.history = { ...state.history, entries: list };
+    localStorage.setItem('freetime.web.v1', JSON.stringify(state));
+    localStorage.setItem('freetime.play.sound', '0');
+  }, entries);
+  await page.reload();
+  await expect(page.locator('.coupon')).toBeVisible({ timeout: 20000 });
+  await page.getByRole('button', { name: 'History', exact: true }).click();
+  await page.getByRole('tab', { name: 'Your town' }).click();
+  await expect(page.locator('.town-picture svg')).toBeVisible();
+}
+/** A point near the front of a square, in pixels. */
+const at = (page, x, y) => page.evaluate(([cx, cy]) => {
+  const p = new DOMPoint(15 + cx * 100 + 50, 78 + cy * 82 + 66).matrixTransform(document.querySelector('.town-stage svg').getScreenCTM());
+  return [p.x, p.y];
+}, [x, y]);
+const press = async (page, x, y, options) => page.mouse.click(...(await at(page, x, y)), options);
+const tool = (page, name) => page.locator('.town-tray').getByRole('button', { name, exact: true });
+/** What is saved, as "x,y": "kind floors". */
+const saved = (page) => page.evaluate((key) => {
+  const { sheets: [{ w, cells }] } = JSON.parse(localStorage.getItem(key));
+  return Object.fromEntries(cells.flatMap((c, i) => (c ? [[`${i % w},${Math.floor(i / w)}`, `${c[0]} ${c[1]}`]] : [])));
+}, KEY);
+
+test('your town: build with the mouse, landmarks come from what you did, undo, and it is all there after a reload', async ({ page }) => {
+  await openTab(page, [did('pasta', 'food', 'Pasta aglio e olio', 1), { ...did('started', 'sport', 'Only started', 1), rating: null }]);
+  await expect(page.locator('.town-waiting .town-count')).toHaveText(['1'], { timeout: 20000 }); // the café; Start alone gives nothing
+  await page.getByRole('button', { name: 'Start your town' }).click();
+  await expect(page.locator('.town-tray button')).toHaveCount(6);
+
+  await press(page, 4, 3);
+  await press(page, 4, 3);
+  await expect.poll(() => saved(page)).toEqual({ '4,3': 'house 2' });
+  await press(page, 5, 3);
+  await expect(page.locator('.town-window .game-status')).toContainText('New in your town: an arch');
+
+  await tool(page, 'Café').click();
+  await press(page, 7, 3);
+  await press(page, 8, 3); // the only café is placed: nothing happens, and it says why
+  await expect(page.locator('.town-window .game-status')).toContainText('None left to place.');
+  await expect.poll(() => saved(page)).toEqual({ '4,3': 'house 2', '5,3': 'house 1', '7,3': 'cafe 1' });
+
+  // A whole drag is undone in one go.
+  await tool(page, 'Path').click();
+  await page.mouse.move(...(await at(page, 1, 5)));
+  await page.mouse.down();
+  await page.mouse.move(...(await at(page, 6, 5)), { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => Object.keys(await saved(page)).length).toBe(9);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(async () => Object.keys(await saved(page)).length).toBe(3);
+
+  // A right click puts away, and the café waits in the tray again.
+  await press(page, 7, 3, { button: 'right' });
+  await expect(tool(page, 'Café').locator('.town-count')).toHaveText('1');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(() => saved(page)).toEqual({ '4,3': 'house 2', '5,3': 'house 1', '7,3': 'cafe 1' });
+
+  // A click beside the sheet doesn't close the window; Escape does, and the tab knows where the café came from.
+  await page.mouse.click(4, 4);
+  await expect(page.locator('.town-window')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.town-window')).toHaveCount(0);
+  await expect(page.locator('.town-standing li')).toContainText('Pasta aglio e olio');
+  await page.reload();
+  await expect(page.locator('.coupon')).toBeVisible({ timeout: 20000 });
+  expect(await cells(page)).toEqual(['ok', null, null]);
+  expect(await saved(page)).toEqual({ '4,3': 'house 2', '5,3': 'house 1', '7,3': 'cafe 1' });
+});
+
+test('a tab of History is not overwritten by the one that was still loading', async ({ page }) => {
+  await openApp(page);
+  let answer;
+  const slow = new Promise((resolve) => { answer = resolve; });
+  await page.route('**/api/**', async (route) => {
+    if ((route.request().postData() ?? '').includes('get_history')) await slow;
+    await route.continue();
+  });
+  await page.getByRole('button', { name: 'History', exact: true }).click();
+  await page.getByRole('tab', { name: 'Your town' }).click();
+  await expect(page.locator('.town-picture svg')).toBeVisible();
+  const [response] = await Promise.all([page.waitForResponse((r) => (r.request().postData() ?? '').includes('get_history')), answer()]);
+  await response.finished();
+  await page.waitForTimeout(300);
+  await expect(page.locator('.town-picture svg')).toBeVisible();
+});
+
+test('your town opens at once when the server is slow, and the pieces come after', async ({ page }) => {
+  let answer;
+  const slow = new Promise((resolve) => { answer = resolve; });
+  await page.route('**/api/**', async (route) => {
+    if ((route.request().postData() ?? '').includes('town_earned')) await slow;
+    await route.continue();
+  });
+  await openTab(page, [did('pasta', 'food', 'Pasta aglio e olio', 1)]);
+  await page.getByRole('button', { name: 'Start your town' }).click();
+  await expect(page.locator('.town-stage svg')).toBeVisible();
+  await press(page, 4, 3);
+  await expect.poll(() => saved(page)).toEqual({ '4,3': 'house 1' });
+  await expect(tool(page, 'Café')).toHaveCount(0);
+  answer();
+  await expect(tool(page, 'Café')).toBeVisible();
+  await tool(page, 'Café').click();
+  await press(page, 5, 3);
+  await expect.poll(() => saved(page)).toEqual({ '4,3': 'house 1', '5,3': 'cafe 1' });
+});
+
+test('your town: the keyboard alone, with every square read out', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openTab(page);
+  await page.getByRole('button', { name: 'Start your town' }).focus();
+  await page.keyboard.press('Enter');
+  const stage = page.locator('.town-stage'), said = page.locator('.town-window p[aria-live]');
+  await expect(stage).toBeFocused();
+  await page.keyboard.press('ArrowRight'); // shows where you are: the middle
+  await expect(said).toContainText('Row 5, column 8. Nothing here.');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(said).toContainText('Row 5, column 9. House. an arch.');
+  await page.keyboard.press('2');
+  await expect(tool(page, 'Tree')).toHaveAttribute('aria-pressed', 'true');
+  await stage.focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => saved(page)).toEqual({ '7,4': 'house 1', '8,4': 'house 1', '8,5': 'tree 1' });
+  await page.keyboard.press('Delete');
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => saved(page)).toEqual({ '7,4': 'house 1', '8,4': 'house 1' });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.town-window')).toHaveCount(0);
+});
+
+test.describe('on a phone, in French', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'fr-FR' });
+
+  test('your town: taps, a long press, squares big enough, and nothing left in English', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Plus tard' }).click();
+    await expect(page.locator('.coupon')).toBeVisible({ timeout: 20000 });
+    await page.evaluate((list) => {
+      const state = JSON.parse(localStorage.getItem('freetime.web.v1'));
+      state.history = { ...state.history, entries: list };
+      localStorage.setItem('freetime.web.v1', JSON.stringify(state));
+      localStorage.setItem('freetime.play.sound', '0');
+    }, ['food', 'learn', 'video', 'social', 'sport', 'create', 'chill', 'game'].map((kind, n) => did(`x${n}`, kind, 'Pâtes', n + 1)));
+    await page.reload();
+    await page.getByRole('button', { name: 'Historique', exact: true }).click();
+    await page.getByRole('tab', { name: 'Ta ville' }).click();
+    await page.getByRole('button', { name: 'Commencer ta ville' }).click();
+
+    const tools = page.locator('.town-tray button');
+    await expect(tools).toHaveCount(13, { timeout: 20000 });
+    for (const box of await tools.evaluateAll((all) => all.map((b) => b.getBoundingClientRect().toJSON()))) {
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(390);
+      expect(box.bottom).toBeLessThanOrEqual(844);
+    }
+    const [x0] = await at(page, 0, 0), [x1] = await at(page, 1, 0);
+    expect(x1 - x0).toBeGreaterThanOrEqual(44);
+
+    for (const [x, y] of [[2, 3], [3, 3], [3, 3]]) await page.touchscreen.tap(...(await at(page, x, y)));
+    await expect.poll(() => saved(page)).toEqual({ '2,3': 'house 1', '3,3': 'house 2' });
+    await expect(page.locator('.town-window .game-status')).toContainText('Nouveau dans ta ville');
+    const names = await tools.evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')));
+    expect(names).toEqual(['Maison', 'Arbre', 'Chemin', 'Eau', 'Café', 'Bibliothèque', 'Cinéma', 'Place', 'Terrain de sport', 'Atelier', 'Serre', 'Salle d’arcade', 'Ranger']);
+    await tools.last().tap();
+    await page.touchscreen.tap(...(await at(page, 2, 3)));
+    await expect.poll(() => saved(page)).toEqual({ '3,3': 'house 2' });
+  });
 });

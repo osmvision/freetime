@@ -5,19 +5,22 @@ import { btn, categoryIcon, emptyState, errText, h, icon, pageHead, toast } from
 import { photo } from './photos.js';
 import { recapPanel } from './recap.js';
 import { renderBook } from './book.js';
+import { renderTown } from './town/tab.js';
 import { canShow, offerShare, openShow, showableEntry } from './feed.js';
 
 let tab = 'trips';
+let renders = 0;
 
-/** "Your trips" or "Ticket book". */
+/** "Your trips", "Ticket book" or "Your town". */
 function tabs(root, ctx) {
   const choices = [
     ['trips', 'Your trips', 'history'],
     ['book', 'Ticket book', 'book-open'],
+    ['town', 'Your town', 'house'],
   ];
   return h(
     'div',
-    { class: 'seg', role: 'tablist', 'aria-label': 'History' },
+    { class: 'seg history-tabs', role: 'tablist', 'aria-label': 'History' },
     choices.map(([id, label, name]) =>
       h(
         'button',
@@ -40,26 +43,36 @@ function tabs(root, ctx) {
 }
 
 const headFor = (root, ctx) =>
-  tab === 'book'
+  tab === 'town'
+    ? pageHead('Your town', 'A paper town that grows with what you do. Build it however you like.', tabs(root, ctx))
+    : tab === 'book'
     ? pageHead('Ticket book', 'Every idea you do gets stamped. Collect them all, earn badges, take on the weekly challenge.', tabs(root, ctx))
     : pageHead('Your trips', 'What you picked and how it went. Your ratings teach freetime what you like.', tabs(root, ctx));
 
 export async function render(root, ctx, { quiet = false, tab: wanted } = {}) {
   if (wanted) tab = wanted;
+  const mine = ++renders;
   const head = () => headFor(root, ctx);
   if (tab === 'book') {
     const box = h('div');
     root.replaceChildren(head(), box);
     return renderBook(box, ctx);
   }
+  if (tab === 'town') {
+    const box = h('div');
+    root.replaceChildren(head(), box);
+    return renderTown(box, ctx);
+  }
   if (!quiet) root.replaceChildren(head(), h('div', { class: 'ghost', style: 'height:96px;margin-bottom:26px' }), h('div', { class: 'ghost', style: 'height:360px' }));
   let data;
   try {
     data = await api.history();
   } catch (e) {
+    if (mine !== renders) return;
     root.replaceChildren(head(), emptyState({ icon: 'triangle-alert', title: 'Could not load your history', text: errText(e) }));
     return;
   }
+  if (mine !== renders) return; // another tab was opened while this one was loading
   if (!data.entries.length) {
     root.replaceChildren(
       head(),

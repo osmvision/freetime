@@ -507,6 +507,28 @@ export function putAway(town, s, i) {
   return town.newer || !town.sheets[s] ? town : withSheet(town, s, remove(town.sheets[s], i));
 }
 
+/**
+ * Puts squares back as they were, for Undo: `was` is a list of [cell, what stood there]. Only those squares change, so
+ * it never undoes what another window did elsewhere. A landmark whose piece stands somewhere else by now stays away.
+ */
+export function putBack(town, s, was) {
+  if (town.newer || !town.sheets[s]) return town;
+  const back = new Map(was.filter(([i]) => i in town.sheets[s].cells));
+  if (!back.size) return town;
+  const { w, h } = town.sheets[s];
+  const cells = town.sheets[s].cells.map((c, i) => (back.has(i) ? null : c));
+  const kinds = new Map(town.earned.map((p) => [pieceKey(p), LANDMARKS[p.kind]]));
+  for (const sheet of [...town.sheets.filter((_, j) => j !== s), { cells }]) {
+    for (const c of sheet.cells) for (const key of c?.from ?? []) kinds.delete(key);
+  }
+  for (const [i, cell] of back) {
+    if (cell?.from && !cell.from.every((key) => kinds.get(key) === cell.k)) continue;
+    for (const key of cell?.from ?? []) kinds.delete(key);
+    cells[i] = cell;
+  }
+  return withSheet(town, s, { w, h, cells });
+}
+
 /** Remembers the reactions seen. `names`: the `gained` of changes(). */
 export function addFound(town, names) {
   const fresh = [...new Set(names)].filter((r) => REACTIONS.includes(r) && !town.found.includes(r));

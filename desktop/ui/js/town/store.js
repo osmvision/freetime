@@ -7,6 +7,8 @@ import { addEarned, load, newTown, save } from './rules.js';
 /** The last town read or written, with its text: reading it again costs nothing while it hasn't changed. */
 let last = null;
 let size = { w: 14, h: 8 };
+/** How long opening waits for the new pieces. On the web the server counts them, and it can be slow or asleep. */
+const PATIENCE = 250;
 let queue = Promise.resolve();
 
 function inTurn(work) {
@@ -55,16 +57,26 @@ async function change(work) {
  * - 'restored': the file was damaged, this is the save before it. 'lost': damaged, with nothing to go back to: a new
  *   town, with the pieces still in the history. The damaged file is kept aside in both cases.
  * - 'newer': from a newer freetime, to look at only. `town` is null if it can't even be shown.
- * `counted` is false when the new pieces couldn't be asked for (the web version, offline): they come next time.
+ * `counted` is false when the new pieces aren't there yet. A slow answer is added when it comes, and `onMore(town)` is
+ * called if it brought something; without any (the web version, offline), they come next time.
  * Rejects when the file can't be read at all: there is a town, so don't show an empty one.
  */
-export function openTown(w = 14, h = 8) {
+export function openTown(w = 14, h = 8, onMore = null) {
   return inTurn(async () => {
     size = { w, h };
     const { state, town } = await current();
     if (state === 'newer') return { state, town, counted: false };
-    const pieces = await api.townEarned(!town?.dayOne).catch(() => null);
-    return { state, town: await change((t) => (pieces ? addEarned(t, pieces) : t)), counted: pieces !== null };
+    const asked = api.townEarned(!town?.dayOne).catch(() => null);
+    const pieces = await Promise.race([asked, new Promise((done) => setTimeout(done, PATIENCE, undefined))]);
+    const opened = await change((t) => (pieces ? addEarned(t, pieces) : t));
+    if (pieces === undefined) {
+      asked.then((late) => late && inTurn(async () => {
+        const town = await change((t) => addEarned(t, late));
+        // Compared with what this caller was given: another one may have added the same pieces just before.
+        if (town.earned.length !== opened.earned.length) onMore?.(town);
+      })).catch(() => {}); // not added: they come next time
+    }
+    return { state, town: opened, counted: !!pieces };
   });
 }
 

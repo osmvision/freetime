@@ -2,6 +2,7 @@
 // something new. Run: cd supabase/tests && npm test
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { piece as drawn } from '../../desktop/ui/js/town/art.js';
 import * as R from '../../desktop/ui/js/town/rules.js';
 
 const LETTERS = {
@@ -211,6 +212,40 @@ test('earned only grows: nothing counts twice, and nothing is taken back', () =>
   assert.equal(more.earned.length, 3);
   assert.deepEqual(more.sheets, placed.sheets);
   assert.equal(R.addEarned(town, [{ ...piece('x', 3), kind: 'castle' }, { id: 'y' }, null].filter(Boolean)), town);
+});
+
+test('undo puts back only the squares of one stroke, and never uses a piece twice', () => {
+  const earned = [{ id: 'a', ts: 1, kind: 'food', title: 'A', day: '2026-12-01' }];
+  const start = R.place(R.addEarned(R.newTown(5, 4), earned), 0, 0, 'cafe');
+  const cafe = start.sheets[0].cells[0];
+  const away = R.putAway(R.place(start, 0, 7, 'house'), 0, 0);
+  const back = R.putBack(away, 0, [[0, cafe]]);
+  assert.deepEqual(back.sheets[0].cells[0], cafe);
+  assert.equal(back.sheets[0].cells[7].k, 'house', 'a square outside the stroke stays as it is');
+  assert.equal(R.load(R.save(back)).state, 'ok');
+  // Meanwhile the café went somewhere else: undo must not make a second one out of the same activity.
+  const moved = R.putBack(R.place(away, 0, 9, 'cafe'), 0, [[0, cafe]]);
+  assert.equal(moved.sheets[0].cells[0], null);
+  assert.equal(R.load(R.save(moved)).state, 'ok');
+  // A drag over several squares, and a café taken out and put back in the same stroke.
+  assert.deepEqual(R.putBack(R.putAway(back, 0, 7), 0, [[0, cafe], [7, { k: 'house', n: 1, v: 0 }]]).sheets, back.sheets);
+  assert.equal(R.putBack(back, 0, []), back);
+  const newer = { ...back, newer: true };
+  assert.equal(R.putBack(newer, 0, [[0, null]]), newer);
+});
+
+test('every piece can be drawn in every state, with numbers and fixed names only', () => {
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let town = 0; town < 60; town++) {
+    let sheet = R.create(9, 7);
+    for (let n = 0; n < 160; n++) sheet = R.press(sheet, Math.floor(rnd() * 63), R.KINDS[Math.floor(rnd() * 12)], 'SECRET');
+    for (const view of R.look(sheet)) {
+      const { ground, shadow, stand } = drawn(view);
+      assert.doesNotMatch(ground + shadow + stand, /NaN|undefined|SECRET|style=|on\w+=/);
+      if (view) assert.ok(ground + stand, view.k);
+    }
+  }
 });
 
 test('the reactions seen are kept once each', () => {

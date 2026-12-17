@@ -23,7 +23,7 @@ const FONTS = [
 
 const ICONS = [
   // navigation and actions
-  'compass', 'gallery-vertical-end', 'laugh', 'party-popper', 'history', 'sliders-horizontal', 'ticket', 'play', 'x', 'check', 'timer', 'bell', 'smile-plus', 'plus', 'upload', 'calendar', 'chevron-down', 'shuffle',
+  'compass', 'gallery-vertical-end', 'eraser', 'undo-2', 'laugh', 'party-popper', 'history', 'sliders-horizontal', 'ticket', 'play', 'x', 'check', 'timer', 'bell', 'smile-plus', 'plus', 'upload', 'calendar', 'chevron-down', 'shuffle',
   'refresh-cw', 'map-pin', 'thumbs-up', 'thumbs-down', 'external-link', 'search', 'folder-open',
   'key-round', 'trash-2', 'info', 'triangle-alert', 'loader-circle', 'bookmark', 'arrow-right', 'copy', 'user-plus', 'message-circle', 'send', 'ban', 'user-x',
   'user-check', 'pencil', 'log-out', 'log-in', 'chevron-left', 'flag', 'download', 'shield',
