@@ -64,6 +64,34 @@ for (const [device, viewport] of [['a small laptop', { width: 1280, height: 720 
   });
 }
 
+test('an answer of the assistant can be reported, and is shown before it is sent', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('freetime.assistant.v2.local', JSON.stringify([
+    { role: 'user', content: 'My private question' }, { role: 'assistant', content: 'A bad answer', ideas: [] },
+  ])));
+  const sent = [];
+  await page.route('**/api/invoke', (route) => {
+    const { cmd, args } = route.request().postDataJSON();
+    if (cmd !== 'send_support_ticket') return route.continue();
+    sent.push(args);
+    return route.fulfill({ json: { value: 7, patch: {} } });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Skip for now' }).click();
+  await page.getByRole('button', { name: 'Open the assistant' }).click();
+  await page.getByRole('button', { name: 'Report this answer' }).click();
+  const box = page.getByLabel('Describe the problem');
+  await expect(box).toBeFocused();
+  await expect(box).toHaveValue(/A bad answer/);
+  await page.keyboard.type('It is wrong.');
+  expect(sent).toEqual([]);
+  await page.locator('.problem-form').getByRole('button', { name: 'Send' }).click();
+  await expect(page.locator('.problem-form')).toHaveCount(0);
+  const ticket = sent[0].ticket ?? sent[0];
+  expect(ticket).toMatchObject({ category: 'other', screen: 'assistant' });
+  expect(ticket.message).toMatch(/^It is wrong\.\s+The assistant’s answer:\nA bad answer$/);
+  expect(JSON.stringify(sent)).not.toContain('private question');
+});
+
 // The top bar fits on laptops, in French (the longest tab names), with the sign-in chip in view.
 test.describe('in French', () => {
   test.use({ locale: 'fr-FR' });

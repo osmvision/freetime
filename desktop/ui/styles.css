@@ -3862,6 +3862,10 @@ body[data-view="messages"] .assistant-panel {
   color: var(--text-3);
 }
 
+@media (pointer: coarse) {
+  .assistant-tool { width: 44px; height: 44px; }
+}
+
 .assistant-tool:hover {
   background: var(--wash);
   color: var(--ink);

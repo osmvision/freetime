@@ -658,6 +658,8 @@ export const exact = {
   'Nobody on the global ranking this month yet. Be the first!': 'Personne dans le classement mondial ce mois-ci. Sois le premier !',
   'Add friends to compare your points.': 'Ajoute des amis pour comparer vos points.',
   'Points: 1 per right quiz answer, 2 per puzzle of the day, 3 for the ticket of the day, 2 per new idea, 10 for the weekly challenge, 5 per badge. 20 a day at most. A new season starts each month.': 'Points : 1 par bonne réponse au quiz, 2 par casse-tête du jour, 3 pour le ticket du jour, 2 par nouvelle idée, 10 pour le défi de la semaine, 5 par badge. 20 par jour au maximum. Une nouvelle saison commence chaque mois.',
+  'Report this answer': 'Signaler cette réponse',
+  'The assistant’s answer:': 'La réponse de l’assistant :',
   'Report this post': 'Signaler cette publication',
   'Report this post to the freetime team': 'Signaler cette publication à l’équipe freetime',
   'You won’t see this post again.': 'Tu ne verras plus cette publication.',

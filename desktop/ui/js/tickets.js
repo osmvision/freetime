@@ -15,7 +15,7 @@ const FILTERS = [
 ];
 const STATUS = { open: 'To handle', in_progress: 'In progress', closed: 'Closed' };
 const CATEGORY = { bug: 'Something doesn’t work', account: 'Account or sign-in', idea: 'An idea', other: 'Something else' };
-const SCREEN = { discover: 'Discover', friends: 'Friends', messages: 'Messages', history: 'Town', ranking: 'Ranking', settings: 'Settings', tickets: 'Tickets' };
+const SCREEN = { discover: 'Discover', friends: 'Friends', messages: 'Messages', history: 'Town', ranking: 'Ranking', settings: 'Settings', tickets: 'Tickets', assistant: 'Assistant' };
 
 let filter = 'open';
 

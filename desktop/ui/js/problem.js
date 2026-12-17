@@ -4,7 +4,7 @@
 
 import { api } from './api.js';
 import { btn, errText, fill, h, icon, toast } from './dom.js';
-import { currentLang } from './i18n.js';
+import { currentLang, t } from './i18n.js';
 import { MAX_TICKET_PHOTOS, prepareTicketPhoto, ticketPhotoSrc } from './support-photos.js';
 
 const CATEGORIES = [
@@ -16,11 +16,11 @@ const CATEGORIES = [
 const MIN = 10;
 const MAX = 4000;
 
-/** Opens the form. `screen` is where the person was ("discover", "settings"…). */
-export function openProblemReport(screen = document.body.dataset.view || 'other') {
+/** Opens the form. `screen` is where the person was ("discover", "settings"…); `answer`, the assistant's answer it is about. */
+export function openProblemReport(screen = document.body.dataset.view || 'other', answer = null) {
   if (document.querySelector('.problem-form')) return;
   const previousFocus = document.activeElement;
-  let category = null;
+  let category = answer ? 'other' : null;
 
   const categories = h('div', { class: 'reasons', role: 'group', 'aria-label': 'What is it about?' });
   const paint = () =>
@@ -43,6 +43,8 @@ export function openProblemReport(screen = document.body.dataset.view || 'other'
       count.textContent = n < MIN ? `${MIN - n} more characters` : `${n} / ${MAX}`;
     },
   });
+  // In the box, where it can be read and changed before it is sent.
+  if (answer) message.value = `\n\n${t('The assistant’s answer:')}\n${answer.slice(0, MAX - 500)}`;
   message.dispatchEvent(new Event('input'));
   const contact = h('input', {
     class: 'input',
@@ -139,7 +141,7 @@ export function openProblemReport(screen = document.body.dataset.view || 'other'
     h(
       'div',
       { class: 'coupon-head' },
-      h('span', { id: 'problem-title' }, 'Report a problem'),
+      h('span', { id: 'problem-title' }, answer ? 'Report this answer' : 'Report a problem'),
       h('span', { class: 'quiz-head-end' }, h('button', { type: 'button', class: 'quiz-close', 'aria-label': 'Close', onclick: close }, icon('x'))),
     ),
     h(
@@ -177,5 +179,9 @@ export function openProblemReport(screen = document.body.dataset.view || 'other'
 
   document.addEventListener('keydown', onKey);
   document.body.append(backdrop);
-  categories.querySelector('button')?.focus();
+  if (answer) {
+    message.focus();
+    message.setSelectionRange(0, 0);
+    message.scrollTop = 0;
+  } else categories.querySelector('button')?.focus();
 }
