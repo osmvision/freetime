@@ -107,7 +107,8 @@ function goto(view, options = {}) {
   if (view === 'games') gamesView.render(views.games, ctx, options);
   if (view === 'friends') friendsView.render(views.friends, ctx, options);
   if (view === 'messages') messagesView.render(views.messages, ctx, options);
-  if (view === 'history') historyView.render(views.history, ctx, options);
+  // Called Town in the menu; the id stays, since support tickets already use it.
+  if (view === 'history') historyView.render(views.history, ctx, { tab: 'town', ...options });
   if (view === 'settings') settingsView.render(views.settings, ctx, options);
   if (view === 'tickets') ticketsView.render(views.tickets, ctx);
 }

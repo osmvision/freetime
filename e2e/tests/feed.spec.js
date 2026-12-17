@@ -250,7 +250,8 @@ test('feed: from History, during the week, in a window of its own', async ({ pag
   const dialog = await stamp(page);
   await dialog.getByRole('button', { name: 'Keep to myself' }).click();
   await expect(dialog).toHaveCount(0);
-  await page.getByRole('button', { name: 'History', exact: true }).click();
+  await page.getByRole('button', { name: 'Town', exact: true }).click();
+  await page.getByRole('tab', { name: 'History' }).click();
   const show = page.locator('.entry-show').first();
   await show.click();
   const shown = page.locator('.show-window');

@@ -71,7 +71,7 @@ export async function openTownWindow({ onClose = null } = {}) {
   let speaker = soundToggle();
   const win = gameWindow({
     name: 'Your town',
-    iconName: 'house',
+    iconName: 'building-2',
     className: 'town-window',
     actions: [undoBtn, nightBtn, speaker],
     busy: () => true, // a press that just misses the sheet must not close it

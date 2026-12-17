@@ -1,5 +1,5 @@
 // The paper town in the browser: where it is kept, that it never leaves this browser, that nothing placed is lost, and
-// the screen itself: History > Your town.
+// the screen itself.
 
 import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
@@ -114,7 +114,7 @@ const DAY = 86400;
 const did = (id, category, title, ago) => (
   { id, category, title, tags: [], ts: Math.floor(Date.now() / 1000) - ago * DAY, rating: 1, minutes: 30 });
 
-/** Opens the app as someone who did these activities, on History > Your town. */
+/** Opens the app as someone who did these activities, on Town. */
 async function openTab(page, entries = []) {
   await openApp(page);
   await page.evaluate((list) => {
@@ -125,8 +125,7 @@ async function openTab(page, entries = []) {
   }, entries);
   await page.reload();
   await expect(page.locator('.coupon')).toBeVisible({ timeout: 20000 });
-  await page.getByRole('button', { name: 'History', exact: true }).click();
-  await page.getByRole('tab', { name: 'Your town' }).click();
+  await page.getByRole('button', { name: 'Town', exact: true }).click();
   await expect(page.locator('.town-picture svg')).toBeVisible();
 }
 /** A point near the front of a square, in pixels. */
@@ -188,7 +187,7 @@ test('your town: build with the mouse, landmarks come from what you did, undo, a
   expect(await saved(page)).toEqual({ '4,3': 'house 2', '5,3': 'house 1', '7,3': 'cafe 1' });
 });
 
-test('a tab of History is not overwritten by the one that was still loading', async ({ page }) => {
+test('a tab is not overwritten by the one that was still loading', async ({ page }) => {
   await openApp(page);
   let answer;
   const slow = new Promise((resolve) => { answer = resolve; });
@@ -196,8 +195,9 @@ test('a tab of History is not overwritten by the one that was still loading', as
     if ((route.request().postData() ?? '').includes('get_history')) await slow;
     await route.continue();
   });
-  await page.getByRole('button', { name: 'History', exact: true }).click();
-  await page.getByRole('tab', { name: 'Your town' }).click();
+  await page.getByRole('button', { name: 'Town', exact: true }).click();
+  await page.getByRole('tab', { name: 'History' }).click();
+  await page.getByRole('tab', { name: 'Town' }).click();
   await expect(page.locator('.town-picture svg')).toBeVisible();
   const [response] = await Promise.all([page.waitForResponse((r) => (r.request().postData() ?? '').includes('get_history')), answer()]);
   await response.finished();
@@ -223,6 +223,18 @@ test('your town opens at once when the server is slow, and the pieces come after
   await tool(page, 'Café').click();
   await press(page, 5, 3);
   await expect.poll(() => saved(page)).toEqual({ '4,3': 'house 1', '5,3': 'cafe 1' });
+});
+
+test('Town opens on the town, with the badges and the history beside it', async ({ page }) => {
+  await openTab(page, [did('pasta', 'food', 'Pasta aglio e olio', 1)]);
+  await expect(page.getByRole('tab')).toHaveText(['Town', 'Badges', 'History']);
+  await page.getByRole('tab', { name: 'Badges' }).click();
+  await expect(page.locator('.badges-panel')).toBeVisible();
+  await page.getByRole('tab', { name: 'History' }).click();
+  await expect(page.locator('.entry')).toContainText('Pasta aglio e olio');
+  await page.getByRole('button', { name: 'Feed', exact: true }).click();
+  await page.keyboard.press('Alt+4');
+  await expect(page.locator('.town-picture svg')).toBeVisible();
 });
 
 test('your town: the keyboard alone, with every square read out', async ({ page }) => {
@@ -266,8 +278,7 @@ test.describe('on a phone, in French', () => {
       localStorage.setItem('freetime.play.sound', '0');
     }, ['food', 'learn', 'video', 'social', 'sport', 'create', 'chill', 'game'].map((kind, n) => did(`x${n}`, kind, 'Pâtes', n + 1)));
     await page.reload();
-    await page.getByRole('button', { name: 'Historique', exact: true }).click();
-    await page.getByRole('tab', { name: 'Ta ville' }).click();
+    await page.getByRole('button', { name: 'Ville', exact: true }).click();
     await page.getByRole('button', { name: 'Commencer ta ville' }).click();
 
     const tools = page.locator('.town-tray button');

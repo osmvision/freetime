@@ -1,4 +1,4 @@
-// "Your town" in History: a still picture of the town, the pieces waiting for a place, and where each landmark came from.
+// The first tab of Town: a still picture of the town, the pieces waiting for a place, and where each landmark came from.
 
 import { btn, categoryIcon, emptyState, errText, h, icon, toast } from '../dom.js';
 import { locale } from '../i18n.js';
@@ -44,7 +44,7 @@ export async function renderTown(root, ctx) {
           'div',
           { class: 'town-main-foot' },
           h('p', {}, line),
-          btn({ label: empty ? 'Start your town' : 'Open your town', icon: 'house', kind: 'primary', onclick: open }),
+          btn({ label: empty ? 'Start your town' : 'Open your town', icon: 'building-2', kind: 'primary', onclick: open }),
         ),
       ),
       h(

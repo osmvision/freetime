@@ -1,5 +1,5 @@
 // Draws a sheet of the paper town: the whole sheet once, then only what a press changed. The window (screen.js) and
-// the still picture in History (tab.js) share it.
+// the still picture in its tab (tab.js) share it.
 
 import { reducedMotion } from '../dom.js';
 import { CH, CW, piece, tram } from './art.js';

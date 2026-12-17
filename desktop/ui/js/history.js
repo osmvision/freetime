@@ -1,4 +1,4 @@
-// What you picked, how it went, and what freetime learned about your taste.
+// The Town screen: your town, your badges, and your history (what you picked, how it went, your taste).
 
 import { api } from './api.js';
 import { btn, categoryIcon, emptyState, errText, h, icon, pageHead, toast } from './dom.js';
@@ -8,19 +8,18 @@ import { renderBook } from './book.js';
 import { renderTown } from './town/tab.js';
 import { canShow, offerShare, openShow, showableEntry } from './feed.js';
 
-let tab = 'trips';
+let tab = 'town';
 let renders = 0;
 
-/** "Your trips", "Ticket book" or "Your town". */
 function tabs(root, ctx) {
   const choices = [
-    ['trips', 'Your trips', 'history'],
-    ['book', 'Ticket book', 'book-open'],
-    ['town', 'Your town', 'house'],
+    ['town', 'Town', 'building-2'],
+    ['book', 'Badges', 'award'],
+    ['trips', 'History', 'history'],
   ];
   return h(
     'div',
-    { class: 'seg history-tabs', role: 'tablist', 'aria-label': 'History' },
+    { class: 'seg history-tabs', role: 'tablist', 'aria-label': 'Town' },
     choices.map(([id, label, name]) =>
       h(
         'button',
@@ -46,8 +45,8 @@ const headFor = (root, ctx) =>
   tab === 'town'
     ? pageHead('Your town', 'A paper town that grows with what you do. Build it however you like.', tabs(root, ctx))
     : tab === 'book'
-    ? pageHead('Ticket book', 'Every idea you do gets stamped. Collect them all, earn badges, take on the weekly challenge.', tabs(root, ctx))
-    : pageHead('Your trips', 'What you picked and how it went. Your ratings teach freetime what you like.', tabs(root, ctx));
+    ? pageHead('Badges', 'Every idea you do gets stamped. Collect them all, earn badges, take on the weekly challenge.', tabs(root, ctx))
+    : pageHead('History', 'What you picked and how it went. Your ratings teach freetime what you like.', tabs(root, ctx));
 
 export async function render(root, ctx, { quiet = false, tab: wanted } = {}) {
   if (wanted) tab = wanted;

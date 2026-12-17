@@ -118,8 +118,8 @@ at least 20% of presses. If a pattern never appears in the simulation, it is too
 
 ## 4. Where it lives
 
-**A third tab in History: "Your trips", "Ticket book", "Your town".** The town is made of what you did, and the menu
-already has six items. The tab shows a still picture of your town, the pieces waiting in the tray and the list described below.
+**"Town" takes the place of "History" in the menu**, and opens on your town, with "Badges" and "History" as its other tabs.
+The tab shows a still picture of your town, the pieces waiting in the tray and the list described below.
 "Open your town" opens the play window, with the frame that the games share (`desktop/ui/js/game-window.js`).
 
 Why a window: the sheet needs the height, above all on a phone with its bottom bar, and the arrows, Enter and Delete must not

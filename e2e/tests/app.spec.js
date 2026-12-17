@@ -200,7 +200,8 @@ test('Skip after "I’m done", or taking a rating back, keeps the stamp', async 
   await page.reload();
   await expect(daily).toContainText('Stamped');
 
-  await page.getByRole('button', { name: 'History', exact: true }).click();
+  await page.getByRole('button', { name: 'Town', exact: true }).click();
+  await page.getByRole('tab', { name: 'History' }).click();
   const loved = page.getByRole('button', { name: `Loved it: ${title}` });
   await expect(loved).toHaveAttribute('aria-pressed', 'false');
   await loved.click();
@@ -263,7 +264,7 @@ test('on a phone, the context folds into one line that opens on a tap', async ({
 test('every main page opens without an error', async ({ page }) => {
   const errors = trackErrors(page);
   await openDiscover(page);
-  for (const name of ['Feed', 'Games', 'Friends', 'Messages', 'History', 'Settings', 'Discover']) {
+  for (const name of ['Feed', 'Games', 'Friends', 'Messages', 'Town', 'Settings', 'Discover']) {
     await page.getByRole('button', { name, exact: true }).click();
     await expect(page.getByText(/^Could not load/)).toHaveCount(0);
   }
@@ -335,9 +336,11 @@ test('R draws a surprise for the chosen context, and Escape, Enter, R or a click
   const { draws, release } = await holdSurprise(page);
   await page.evaluate(() => document.activeElement.blur());
 
-  // Skipped before the pick arrives: the ticket shows as soon as it does.
-  await page.keyboard.press('r');
-  await expect(board(page)).toBeVisible();
+  // Skipped before the pick arrives: the ticket shows as soon as it does. (R waits for the new budget's picks.)
+  await expect(async () => {
+    await page.keyboard.press('r');
+    await expect(board(page)).toBeVisible({ timeout: 300 });
+  }).toPass();
   await page.keyboard.press('Escape');
   await expect(board(page)).toBeVisible();
   release();

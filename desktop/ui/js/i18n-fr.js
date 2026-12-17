@@ -439,7 +439,6 @@ export const exact = {
   'Weather data by ': 'Données météo : ',
 
   // ------------------------------------------------------------ history
-  'Your trips': 'Tes sorties',
   'What you picked and how it went. Your ratings teach freetime what you like.': 'Ce que tu as choisi et comment c’était. Tes notes apprennent à freetime ce que tu aimes.',
   'Could not load your history': 'Impossible de charger ton historique',
   'No tickets used yet': 'Aucun ticket utilisé',
@@ -1050,6 +1049,8 @@ export const exact = {
   'Pick from the list or type any Mistral model id. Small models answer fastest.': 'Choisis dans la liste ou tape l’identifiant d’un modèle Mistral. Les petits modèles répondent le plus vite.',
   'Only when you write to it, your messages are sent to Mistral with a short context: the date, the weather, what you set on Discover, your interests, your current picks and your last few picks.': 'Seulement quand tu lui écris, tes messages sont envoyés à Mistral avec un court contexte : la date, la météo, tes choix sur Découvrir, tes centres d’intérêt, tes idées du moment et tes derniers choix.',
   // the paper town (js/town/)
+  Town: 'Ville',
+  'Town (Alt+4)': 'Ville (Alt+4)',
   'Your town': 'Ta ville',
   'A paper town that grows with what you do. Build it however you like.': 'Une ville en papier qui grandit avec ce que tu fais. Construis-la comme tu veux.',
   'Could not open your town': 'Impossible d’ouvrir ta ville',
