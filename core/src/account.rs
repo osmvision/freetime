@@ -549,7 +549,6 @@ impl Client {
         if !matches!(kind, "pick" | "quiz" | "badge") {
             bail!("unknown kind of post");
         }
-        let clean = |t: &str, n: usize| t.chars().filter(|c| !c.is_control()).take(n).collect::<String>().trim().to_string();
         let v = self.call(
             "POST",
             "/rest/v1/rpc/share_post",
@@ -557,13 +556,38 @@ impl Client {
             Some(&json!({
                 "p_kind": kind,
                 "p_idea_id": idea_id,
-                "p_title": clean(title, 120),
-                "p_category": clean(category, 12),
-                "p_detail": clean(detail, 40),
+                "p_title": one_line(title, 120),
+                "p_category": one_line(category, 12),
+                "p_detail": one_line(detail, 40),
             })),
             None,
         )?;
         Ok(v.as_i64().unwrap_or(0))
+    }
+
+    /// How many friends would see a post. `supported` is false while the server can't take a sentence yet.
+    pub fn feed_options(&self, s: &Session) -> Result<FeedOptions> {
+        feed_options_from(self.call("POST", "/rest/v1/rpc/feed_options", Some(&s.access_token), Some(&json!({})), None))
+    }
+
+    /// Shows your friends something you did, with a sentence or without. `client` (a UUID made by the app) lets a
+    /// lost answer be sent again without posting twice. Returns the post's id.
+    pub fn post_activity(&self, s: &Session, client: &str, idea_id: &str, title: &str, category: &str, note: &str) -> Result<i64> {
+        ensure_uuid(client)?;
+        let v = self.call(
+            "POST",
+            "/rest/v1/rpc/post_activity",
+            Some(&s.access_token),
+            Some(&json!({
+                "p_client": client,
+                "p_idea_id": idea_id,
+                "p_title": one_line(title, 120),
+                "p_category": one_line(category, 12),
+                "p_note": one_line(note, 200),
+            })),
+            None,
+        )?;
+        v.as_i64().context("unexpected answer about a post")
     }
 
     pub fn delete_post(&self, s: &Session, id: i64) -> Result<()> {
@@ -1437,6 +1461,34 @@ pub struct DuelResult {
     pub status: String,
 }
 
+/// What the app needs before it offers to post.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct FeedOptions {
+    pub supported: bool,
+    pub friends: u32,
+}
+
+fn feed_options_from(answer: Result<Value>) -> Result<FeedOptions> {
+    match answer {
+        Ok(v) => Ok(FeedOptions { supported: true, friends: v["friends"].as_u64().unwrap_or(0) as u32 }),
+        Err(e) => match e.downcast_ref::<Refused>() {
+            Some(r) if r.http == 404 && r.reason == "PGRST202" => Ok(FeedOptions { supported: false, friends: 0 }),
+            _ => Err(e),
+        },
+    }
+}
+
+/// Only ids the app itself makes can go with a post: built-in ideas, Steam games, videos, Epic games, quizzes.
+pub fn shareable_id(id: &str) -> bool {
+    id.len() <= 90 && id.split_once(':').is_some_and(|(p, rest)| matches!(p, "idea" | "steam" | "yt" | "epic" | "quiz") && !rest.is_empty())
+}
+
+/// Text for one line of a post: new lines and tabs become spaces, other control characters go, `max` characters at most.
+fn one_line(text: &str, max: usize) -> String {
+    let spaced: String = text.chars().map(|c| if c.is_whitespace() { ' ' } else { c }).filter(|c| !c.is_control()).collect();
+    spaced.split(' ').filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ").chars().take(max).collect::<String>().trim().to_string()
+}
+
 /// Your Ticket Tower duels, or `supported: false` from a server without them.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TowerDuels {
@@ -1794,6 +1846,29 @@ mod tests {
         .unwrap();
         assert_eq!(runs.unwrap().mine.presses, [40]);
         assert_eq!(serde_json::from_value::<Option<TowerRuns>>(Value::Null).unwrap(), None);
+    }
+
+    #[test]
+    fn a_sentence_stays_on_one_line_and_within_its_length() {
+        assert_eq!(one_line("  Windy,\r\nbut\tworth it \u{7} ", 200), "Windy, but worth it");
+        assert_eq!(one_line(&"é".repeat(300), 200).chars().count(), 200);
+        assert_eq!(one_line("\n \n", 200), "");
+    }
+
+    #[test]
+    fn only_the_app_s_own_ideas_go_with_a_post() {
+        assert!(shareable_id("idea:run-5k") && shareable_id("steam:570") && shareable_id("quiz:2026-12-17"));
+        assert!(!shareable_id("mine:secret") && !shareable_id("idea:") && !shareable_id("javascript:alert(1)") && !shareable_id("idea"));
+        assert!(!shareable_id(&format!("idea:{}", "a".repeat(100))));
+    }
+
+    #[test]
+    fn a_server_without_sentences_is_not_an_error() {
+        assert_eq!(feed_options_from(Ok(json!({ "friends": 3 }))).unwrap(), FeedOptions { supported: true, friends: 3 });
+        let old = feed_options_from(Err(refused(404, r#"{"code":"PGRST202","message":"no function"}"#).into()));
+        assert_eq!(old.unwrap(), FeedOptions { supported: false, friends: 0 });
+        assert!(feed_options_from(Err(refused(401, r#"{"message":"expired"}"#).into())).is_err());
+        assert!(feed_options_from(Err(anyhow!("network error"))).is_err());
     }
 
     #[test]

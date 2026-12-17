@@ -158,7 +158,7 @@ Navy head ("Admit one · Sport" and the ticket date in figures), title, detail, 
 Photo with a navy category chip, perforation with notches, title, two-line detail, figures, then Start (outlined), open-link square and a void square.
 
 ### Navigation
-Navy top bar. Tabs are caps Barlow Condensed 17px, icon plus label; the active tab is white with a 4px lavender tab-cap along the bar's bottom edge. Alt+1/2/3 switch tabs. On phones the tabs become a bottom bar of 58px targets.
+Navy top bar. Tabs are caps Barlow Condensed 17px, icon plus label; the active tab is white with a 4px lavender tab-cap along the bar's bottom edge. Alt+1 to 6 and Alt+Q switch tabs. On phones the tabs become a bottom bar of 58px targets, and Settings moves to a button in the top bar.
 
 ### Bar tags
 One-line lavender baggage tags on the right of the top bar: the weather (Lucide sky icon, place, temperature; sky in the tooltip) and sync state (Synced or Syncing, counts in the tooltip, refresh action).
@@ -167,6 +167,9 @@ One-line lavender baggage tags on the right of the top bar: the weather (Lucide 
 VOID (jet red) and the quiz's STAMPED (carbon purple), 5px border, rotated -11°, pressed in from 1.7× in 320ms. Reduced motion: instant.
 
 Start only punches a small hole in the ticket. The stamp comes after "I'm done", when you press it yourself (`ui/js/stamp.js`). Your mark is carbon purple ink, placed, tilted and inked the way you pressed it; the ticket on Discover and the ticket book show that same mark (`ui/js/imprint.js`).
+
+### Feed
+A friend's post is a ticket (`ui/js/feed.js`): the real picture on the stub (the idea's photo, the game's or video's own picture, a poster otherwise), the perforation with two punched notches, then who, what, and their sentence. The stub stands on the left with room, on top on phones. Posts are grouped under the day's name. Reactions are drawn icons in 44px rings, lavender once pressed; the author alone sees counts. At most two tickets per friend per day, then "N more from". Nothing to catch up on: a plain dot on the tab, never a number, and the list says where it ends.
 
 ### Departure board
 "Surprise me" turns the ticket into a split-flap board (`ui/js/board.js`): navy like a ticket head, near-black flaps, capital Barlow Condensed, as tall as the ticket it stands in for, the title near the top. The titles that were on screen clatter past, then the letters lock from left to right onto the pick and its ticket is issued, under 2 seconds after the pick is known. No near misses: it never slows down next to another idea. A click, Enter, Space, Escape or R goes straight to the ticket. Reduced motion: the ticket at once. Screen readers only get the ticket.

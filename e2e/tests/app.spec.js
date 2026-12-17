@@ -263,7 +263,7 @@ test('on a phone, the context folds into one line that opens on a tap', async ({
 test('every main page opens without an error', async ({ page }) => {
   const errors = trackErrors(page);
   await openDiscover(page);
-  for (const name of ['Games', 'Friends', 'Messages', 'History', 'Settings', 'Discover']) {
+  for (const name of ['Feed', 'Games', 'Friends', 'Messages', 'History', 'Settings', 'Discover']) {
     await page.getByRole('button', { name, exact: true }).click();
     await expect(page.getByText(/^Could not load/)).toHaveCount(0);
   }

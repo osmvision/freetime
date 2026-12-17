@@ -2,7 +2,7 @@ use crate::engine::arg;
 use anyhow::{bail, Context, Result};
 use chrono::{DateTime, Local};
 use freetime_core::{
-    account::{Client, NewEvening, NewInvite, ProfileEdit},
+    account::{shareable_id, Client, NewEvening, NewInvite, ProfileEdit},
     duel,
     history::History,
     quiz::{self, QuizLog},
@@ -39,6 +39,27 @@ pub fn invoke(
             Value::Null
         }
         "player_card" => json!(ranked::card(&client, &session, &text("userId")?)?),
+        "friend_feed" => client.friend_feed(&session)?,
+        "feed_options" => json!(client.feed_options(&session)?),
+        "share_post" => {
+            let post = &args["post"];
+            let idea = post["idea_id"].as_str().filter(|id| shareable_id(id));
+            let part = |name: &str| post[name].as_str().unwrap_or_default();
+            json!(client.share_post(&session, part("kind"), idea, part("title"), part("category"), part("detail"))?)
+        }
+        "post_activity" => {
+            let post = &args["post"];
+            let part = |name: &str| post[name].as_str().unwrap_or_default();
+            if !shareable_id(part("idea_id")) {
+                bail!("This idea can’t be shown to friends.");
+            }
+            json!(client.post_activity(&session, part("client"), part("idea_id"), part("title"), part("category"), part("note"))?)
+        }
+        "delete_post" => {
+            client.delete_post(&session, arg(args, "id")?)?;
+            Value::Null
+        }
+        "toggle_reaction" => json!(client.toggle_reaction(&session, arg(args, "post")?, &text("emoji")?)?),
         "together_streaks" => json!(streaks::by_friend(client.together_weeks(&session)?, now.date_naive())),
         "set_global_ranking" => {
             client.set_show_in_global(&session, arg(args, "enabled")?)?;

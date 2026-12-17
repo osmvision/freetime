@@ -19,6 +19,9 @@
           <button class="nav-item" data-view="discover" aria-current="page" title="Discover (Alt+1)">
             <span data-icon="compass"></span><span class="nav-label">Discover</span>
           </button>
+          <button class="nav-item" data-view="feed" id="feed-tab" title="Feed (Alt+6)">
+            <span data-icon="gallery-vertical-end"></span><span class="nav-label">Feed</span><span class="nav-dot" id="feed-dot" hidden></span>
+          </button>
           <button class="nav-item nav-games" data-view="games" title="Games (Alt+Q)">
             <span data-icon="swords"></span><span class="nav-label">Games</span><span class="nav-dot" id="quiz-dot" hidden></span>
           </button>
@@ -39,11 +42,14 @@
           </button>
         </nav>
         <div class="bar-tags" id="bar-tags" aria-live="polite"></div>
+        <!-- phones: seven tabs don't fit at the bottom, so Settings moves up here -->
+        <button class="bar-settings" type="button" data-view="settings" aria-label="Settings" title="Settings"><span data-icon="sliders-horizontal"></span></button>
         <button class="me-chip" id="me-chip" type="button" hidden></button>
       </header>
 
       <main class="main" id="main">
         <section class="view" id="view-discover"></section>
+        <section class="view" id="view-feed" hidden></section>
         <section class="view" id="view-games" hidden></section>
         <section class="view" id="view-friends" hidden></section>
         <section class="view wide" id="view-messages" hidden></section>

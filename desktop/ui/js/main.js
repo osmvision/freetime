@@ -3,6 +3,7 @@ import { errText, h, hydrateIcons, icon, toast, weatherIcon } from './dom.js';
 import { loadPhotos } from './photos.js';
 import { loadSupport } from './support.js';
 import * as discover from './discover.js';
+import * as feedView from './feed.js';
 import * as friendsView from './friends.js';
 import * as historyView from './history.js';
 import * as messagesView from './messages.js';
@@ -33,6 +34,7 @@ initViewport();
 
 const views = {
   discover: document.getElementById('view-discover'),
+  feed: document.getElementById('view-feed'),
   games: document.getElementById('view-games'),
   friends: document.getElementById('view-friends'),
   messages: document.getElementById('view-messages'),
@@ -59,6 +61,7 @@ const ctx = {
     refreshAdmin();
     gamesView.refreshDuelDot();
     gamesView.refreshMatchDot();
+    feedView.refreshDot();
   },
   isLive: () => live,
   openChat: (friendId) => goto('messages', { friend: friendId }),
@@ -95,11 +98,12 @@ function goto(view, options = {}) {
   for (const [name, el] of Object.entries(views)) el.hidden = name !== view;
   // The assistant bubble moves out of the way of the message box on Messages.
   document.body.dataset.view = view;
-  for (const button of document.querySelectorAll('.nav-item')) {
+  for (const button of document.querySelectorAll('.topbar [data-view]')) {
     if (button.dataset.view === view) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   }
   main.scrollTop = 0;
+  if (view === 'feed') feedView.render(views.feed, ctx);
   if (view === 'games') gamesView.render(views.games, ctx, options);
   if (view === 'friends') friendsView.render(views.friends, ctx, options);
   if (view === 'messages') messagesView.render(views.messages, ctx, options);
@@ -108,11 +112,11 @@ function goto(view, options = {}) {
   if (view === 'tickets') ticketsView.render(views.tickets, ctx);
 }
 
-for (const button of document.querySelectorAll('.nav-item[data-view]')) {
+for (const button of document.querySelectorAll('.topbar [data-view]')) {
   button.addEventListener('click', () => goto(button.dataset.view));
 }
 
-// Alt+1 to Alt+5 switch screens, Alt+Q opens Games.
+// Alt+1 to Alt+6 switch screens, Alt+Q opens Games. The numbers stay where people learnt them: Feed came last.
 document.addEventListener('keydown', (e) => {
   if (!e.altKey || e.ctrlKey || e.metaKey) return;
   if (e.key.toLowerCase() === 'q' && !document.querySelector('.quiz-backdrop')) {
@@ -120,7 +124,7 @@ document.addEventListener('keydown', (e) => {
     goto('games');
     return;
   }
-  const view = { 1: 'discover', 2: 'friends', 3: 'messages', 4: 'history', 5: 'settings' }[e.key];
+  const view = { 1: 'discover', 2: 'friends', 3: 'messages', 4: 'history', 5: 'settings', 6: 'feed' }[e.key];
   if (view) {
     e.preventDefault();
     goto(view);
@@ -329,6 +333,7 @@ async function start() {
   await listen('duels-changed', duelsChanged);
   document.addEventListener('duel-played', () => gamesView.refreshDuelDot());
   // Games with friends: an open game window follows along; the list and the dot catch up.
+  feedView.refreshDot();
   gamesView.refreshMatchDot();
   // Ticket Tower duels: told by the server, or by a round just played or sent here.
   const towersChanged = () => gamesView.refreshTowerDuels(views.games, ctx);

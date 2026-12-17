@@ -130,6 +130,10 @@ export const api = {
   // Friends' feed and social settings.
   friendFeed: () => invoke('friend_feed'),
   sharePost: (post) => invoke('share_post', { post }),
+  /** { supported, friends }: how many friends would see a post. */
+  feedOptions: () => invoke('feed_options'),
+  /** { client, idea_id, title, category, note }: sending the same `client` again never posts twice. */
+  postActivity: (post) => invoke('post_activity', { post }),
   deletePost: (id) => invoke('delete_post', { id }),
   toggleReaction: (post, emoji) => invoke('toggle_reaction', { post, emoji }),
   socialPrefs: () => invoke('get_social_prefs'),

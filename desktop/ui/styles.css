@@ -5628,105 +5628,246 @@ body[data-view="messages"] .assistant-panel {
 
 .feed {
   display: grid;
-  gap: 14px;
+  gap: 16px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+.feed-ghost {
+  height: 210px;
+  margin-bottom: 16px;
+}
+
+.feed-day + .feed-day {
+  margin-top: 34px;
+}
+
+.feed-day h2 {
+  margin: 0 0 12px;
+  font: 700 22px/1 var(--display);
+  text-transform: uppercase;
+}
+
+/* a friend's ticket: the picture is the stub, then the perforation with its two punched notches */
 .feed-post {
-  padding: 16px 18px 14px;
+  position: relative;
   border-radius: var(--r-ticket);
   background: var(--coupon);
   box-shadow: var(--shadow);
-  animation: issue 0.3s var(--ease) backwards;
 }
 
-.feed-post.own {
-  border-left: 4px solid var(--lavender-line);
+.feed-post::before,
+.feed-post::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 160px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--stock);
+}
+
+/* only the half inside the ticket, so the shadow and the next ticket stay whole */
+.feed-post::before {
+  left: -9px;
+  clip-path: inset(0 0 0 50%);
+}
+
+.feed-post::after {
+  right: -9px;
+  clip-path: inset(0 50% 0 0);
+}
+
+.feed-stub {
+  position: relative;
+  height: 168px;
+  overflow: hidden;
+  border-radius: var(--r-ticket) var(--r-ticket) 0 0;
+  background: var(--lavender);
+}
+
+.feed-stub img,
+.feed-stub .fallback {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.feed-stub .poster-label {
+  display: none;
+}
+
+.feed-stub.plain {
+  display: grid;
+  place-items: center;
+  color: var(--purple);
+}
+
+.feed-stub.plain .icon {
+  width: 56px;
+  height: 56px;
+}
+
+.feed-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 16px 16px 14px;
+  border-top: 2px dashed var(--line);
 }
 
 .feed-head {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 12px;
+  min-height: 44px;
 }
 
 .feed-who {
-  font: 700 18px/1 var(--display);
+  overflow: hidden;
+  font: 700 19px/1.1 var(--display);
+  text-overflow: ellipsis;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .feed-when {
+  flex: none;
   margin-right: auto;
   color: var(--text-3);
-  font-size: 14px;
-}
-
-.feed-body {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.feed-photo {
-  flex: 0 0 auto;
-  width: 96px;
-  height: 72px;
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-.feed-photo img,
-.feed-photo .fallback {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.feed-photo .fallback.poster .poster-label {
-  display: none;
-}
-
-.feed-icon {
-  display: grid;
-  place-items: center;
-  background: var(--lavender);
-  color: var(--purple);
-}
-
-.feed-icon .icon {
-  width: 32px;
-  height: 32px;
-}
-
-.feed-text {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-
-.feed-text .mini-k {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.feed-text .mini-k .icon {
-  width: 14px;
-  height: 14px;
+  font-size: 15px;
 }
 
 .feed-what {
-  font: 800 24px/1.05 var(--display);
+  margin: 8px 0 0;
+  font: 800 27px/1.02 var(--display);
   text-transform: uppercase;
+  text-wrap: balance;
 }
 
 .feed-detail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 4px 0 0;
+  color: var(--text-2);
+  font-size: 16px;
+}
+
+.feed-detail .figures {
   color: var(--purple);
-  font-size: 20px;
   font-weight: 700;
+}
+
+/* your own words: what the post is really about */
+.feed-note {
+  max-width: 60ch;
+  margin: 8px 0 0;
+  color: var(--text);
+  font-size: 19px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.feed-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: auto;
+  padding-top: 16px;
+}
+
+.feed-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.feed-answers .btn,
+.feed-head .btn,
+.feed-more .btn {
+  min-height: 44px;
+}
+
+.feed-head .btn {
+  min-width: 44px;
+}
+
+.feed-more {
+  justify-self: start;
+}
+
+/* phones: both answers on a line of their own, the same width */
+@container app-viewport (max-width: 600px) {
+  .feed-answers {
+    width: 100%;
+  }
+
+  .feed-answers .btn {
+    flex: 1 1 auto;
+  }
+
+  .feed-answers .btn:only-child {
+    flex: none;
+    margin-left: -12px;
+  }
+}
+
+/* with room: the stub stands on the left, as tall as the ticket */
+@container app-viewport (min-width: 761px) {
+  .feed-post {
+    display: grid;
+    grid-template-columns: 270px minmax(0, 1fr);
+    min-height: 200px;
+  }
+
+  .feed-post::before,
+  .feed-post::after {
+    left: 262px;
+  }
+
+  .feed-post::before {
+    top: -9px;
+    clip-path: inset(50% 0 0);
+  }
+
+  .feed-post::after {
+    top: auto;
+    right: auto;
+    bottom: -9px;
+    clip-path: inset(0 0 50%);
+  }
+
+  .feed-stub {
+    height: auto;
+    border-radius: var(--r-ticket) 0 0 var(--r-ticket);
+  }
+
+  .feed-stub.plain .icon {
+    width: 72px;
+    height: 72px;
+  }
+
+  .feed-main {
+    padding: 16px 20px 18px 24px;
+    border-top: 0;
+    border-left: 2px dashed var(--line);
+  }
+
+  .feed-what {
+    font-size: 32px;
+  }
+
+  .feed-note {
+    font-size: 21px;
+  }
 }
 
 .reactions {
@@ -5734,41 +5875,121 @@ body[data-view="messages"] .assistant-panel {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px dashed var(--line);
+}
+.react {
+  min-height: 44px;
+}
+/* "Show your friends?" (js/feed.js): the last step of the stamping window, and a window of its own from History */
+.show-form {
+  display: grid;
+  gap: 8px;
+}
+.show-form h2 {
+  margin: 0;
+  font: 800 24px/1.05 var(--display);
+  text-transform: uppercase;
+}
+.show-note {
+  width: 100%;
+  min-height: 0;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 17px;
+  line-height: 1.35;
+  resize: none;
+}
+.show-seen {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: var(--text-3);
+  font-size: 15px;
+}
+.show-seen .icon {
+  width: 16px;
+  height: 16px;
+}
+.show-error {
+  margin: 0;
+  color: var(--text);
+  font-weight: 600;
+}
+.show-error:empty {
+  display: none;
+}
+.show-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.show-actions .btn {
+  min-height: 44px;
+}
+.stp-next {
+  animation: stp-ask 0.22s var(--ease) backwards;
 }
 
 .react {
-  min-width: 44px;
-  padding: 6px 10px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   border: 1.5px solid var(--line);
-  border-radius: 999px;
+  border-radius: 50%;
   background: transparent;
-  font-size: 18px;
-  line-height: 1;
+  color: var(--text-2);
   cursor: pointer;
-  transition: transform 0.15s var(--ease), background 0.15s, border-color 0.15s;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.react .icon {
+  width: 21px;
+  height: 21px;
 }
 
 .react:hover {
+  border-color: var(--text-2);
   background: var(--hover);
+  color: var(--text);
 }
 
 .react[aria-pressed="true"] {
   border-color: var(--purple);
   background: var(--lavender);
-  transform: scale(1.08);
+  color: var(--purple);
+}
+
+.react[aria-pressed="true"] .icon {
+  animation: react-in 0.22s var(--ease);
+}
+
+@keyframes react-in {
+  from { transform: scale(0.6) rotate(-14deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .react[aria-pressed="true"] .icon {
+    animation: none;
+  }
 }
 
 .react-count {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
+  min-height: 36px;
+  padding: 0 12px;
   border-radius: 999px;
   background: var(--lavender);
-  font-size: 16px;
+  color: var(--purple);
+}
+
+.react-count .icon {
+  width: 18px;
+  height: 18px;
 }
 
 .feed-end {
@@ -6007,12 +6228,12 @@ body[data-view="messages"] .assistant-panel {
 @container app-viewport (max-width: 600px) {
   /* The tags get their own row so weather, city and sync remain visible. */
   body { --header-height: calc(108px + var(--safe-top)); }
-  /* row 1: wordmark, refresh, profile; row 2: the weather or city tag, when there is one */
+  /* row 1: wordmark, refresh, settings, profile; row 2: the weather or city tag, when there is one */
   body:has(#view-discover:not([hidden]) .city-prompt:not(:empty)),
   body:not(:has(.bar-tags .tag)) { --header-height: calc(60px + var(--safe-top)); }
-  .topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 8px; padding-bottom: 8px; }
+  .topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 4px 8px; padding-bottom: 8px; }
   .wordmark { align-self: end; min-height: 44px; }
-  .me-chip { grid-column: 3; grid-row: 1; min-height: 44px; align-self: end; }
+  .me-chip { grid-column: 4; grid-row: 1; min-height: 44px; align-self: end; }
   .bar-tags { display: contents; }
   .bar-tags .tag { min-width: 0; height: auto; min-height: 38px; gap: 5px; padding-inline: 16px 8px; white-space: normal; }
   .bar-tags .tag:first-child { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 5px; }
@@ -11180,3 +11401,37 @@ body[data-view="messages"] .assistant-panel {
 }
 
 /* ================================================================ end of departure board */
+
+/* phones: Feed takes the place of Settings at the bottom, and Settings is a button at the top */
+.bar-settings {
+  display: none;
+}
+
+@container app-viewport (max-width: 600px) {
+  .nav-item[data-view="settings"] {
+    display: none;
+  }
+
+  .bar-settings {
+    display: grid;
+    grid-area: 1 / 3;
+    place-items: center;
+    align-self: end;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: var(--r-tag, 8px);
+    background: none;
+    color: var(--on-navy-2);
+  }
+
+  .bar-settings[aria-current="page"] {
+    background: var(--navy-3);
+    color: #fff;
+  }
+
+  .bar-settings .icon {
+    width: 22px;
+    height: 22px;
+  }
+}

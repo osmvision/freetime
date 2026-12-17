@@ -160,7 +160,25 @@ const MUTATIONS = new Set(['pick', 'pass_idea', 'hide_idea', 'unhide_idea', 'add
   'my_friend_code', 'add_friend', 'remove_friend', 'steam_import', 'steam_forget', 'set_share_library', 'set_notify_messages', 'set_notify_invites',
   'not_now', 'load_preferences']);
 
+/** Notifications and sharing, kept in this browser; the same shape as on the desktop. */
+function socialPrefs() {
+  const c = read().config ?? {};
+  return {
+    notify_messages: c.notify_messages !== false,
+    notify_invites: c.notify_invites !== false,
+    notify_free_together: c.notify_free_together !== false,
+    quiet_hours: c.quiet_hours !== false,
+    share_activity: ['always', 'never'].includes(c.share_activity) ? c.share_activity : 'ask',
+  };
+}
+
 async function dispatch(cmd, args) {
+  if (cmd === 'get_social_prefs') return socialPrefs();
+  if (cmd === 'set_social_prefs') {
+    const { notify_messages, notify_invites, notify_free_together, quiet_hours, share_activity } = args.prefs;
+    save({ config: { ...read().config, notify_messages, notify_invites, notify_free_together, quiet_hours, share_activity } });
+    return socialPrefs();
+  }
   if (cmd === 'get_notify_invites') return notifyInvites();
   if (cmd === 'set_notify_invites') {
     save({ config: { ...read().config, notify_invites: args.enabled } });

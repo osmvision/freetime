@@ -208,7 +208,34 @@ function shareGames() {
   );
 }
 
+/** What happens once you stamped a ticket: ask, share what you loved, or nothing. */
+const shareSelect = () => h(
+  'select',
+  { class: 'input share-select', 'aria-label': 'Showing my activities to my friends' },
+  h('option', { value: 'ask' }, 'Ask me each time'),
+  h('option', { value: 'always' }, 'Always share the ones I loved'),
+  h('option', { value: 'never' }, 'Never ask'),
+);
+
 function webInviteNotifications() {
+  const share = shareSelect();
+  share.disabled = true;
+  let prefs = null;
+  api.socialPrefs().then((p) => {
+    prefs = p;
+    share.value = p.share_activity;
+    share.disabled = false;
+  }).catch(() => {});
+  share.addEventListener('change', async () => {
+    try {
+      prefs = await api.setSocialPrefs({ ...(await api.socialPrefs()), share_activity: share.value });
+      invalidatePrefs();
+      toast('Saved', 'ok');
+    } catch (e) {
+      share.value = prefs.share_activity;
+      toast(errText(e), 'error');
+    }
+  });
   const input = h('input', { type: 'checkbox', disabled: true });
   api.getNotifyInvites().then((enabled) => {
     input.checked = enabled;
@@ -228,6 +255,8 @@ function webInviteNotifications() {
   return h('div', { class: 'field' },
     h('span', { class: 'field-label' }, 'Notifications'),
     h('label', { class: 'check' }, input, 'Invites from friends'),
+    h('span', { class: 'field-label' }, 'Showing my activities to my friends'),
+    share,
   );
 }
 
@@ -240,13 +269,7 @@ function notifications() {
     quiet_hours: ['Quiet hours: no friend notifications from 22:00 to 09:00 (messages and invites still come)'],
   };
   const inputs = Object.fromEntries(Object.keys(boxes).map((k) => [k, h('input', { type: 'checkbox' })]));
-  const share = h(
-    'select',
-    { class: 'input share-select', 'aria-label': 'After a 👍' },
-    h('option', { value: 'ask' }, 'Ask me each time'),
-    h('option', { value: 'always' }, 'Always share with my friends'),
-    h('option', { value: 'never' }, 'Never share'),
-  );
+  const share = shareSelect();
   let prefs = null;
   api
     .socialPrefs()
@@ -276,7 +299,7 @@ function notifications() {
     { class: 'field' },
     h('span', { class: 'field-label' }, 'Notifications'),
     Object.entries(boxes).map(([k, [label]]) => h('label', { class: 'check' }, inputs[k], label)),
-    h('span', { class: 'field-label' }, 'After a 👍, share it with my friends'),
+    h('span', { class: 'field-label' }, 'Showing my activities to my friends'),
     share,
   );
 }
