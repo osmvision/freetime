@@ -2,7 +2,10 @@
 //! social settings (notifications, quiet hours, sharing). Signed in only for the feed.
 
 use crate::commands::{err, live_session, AppState};
-use freetime_core::{account::Client, config::Config};
+use freetime_core::{
+    account::{shareable_id, Client, FeedOptions},
+    config::Config,
+};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
@@ -29,12 +32,41 @@ pub struct NewPost {
 pub fn share_post(state: State<'_, AppState>, post: NewPost) -> Res<i64> {
     let s = live_session(&state)?;
     // Only ids the app itself makes: built-in ideas, Steam games, videos, Epic games, quizzes.
-    let idea = post.idea_id.filter(|id| {
-        id.len() <= 90 && id.split_once(':').is_some_and(|(p, rest)| matches!(p, "idea" | "steam" | "yt" | "epic" | "quiz") && !rest.is_empty())
-    });
+    let idea = post.idea_id.filter(|id| shareable_id(id));
     Client::new()
         .map_err(err)?
         .share_post(&s, &post.kind, idea.as_deref(), &post.title, &post.category, &post.detail)
+        .map_err(err)
+}
+
+/// How many friends would see a post; `supported: false` from a server without sentences.
+#[tauri::command(async)]
+pub fn feed_options(state: State<'_, AppState>) -> Res<FeedOptions> {
+    let s = live_session(&state)?;
+    Client::new().map_err(err)?.feed_options(&s).map_err(err)
+}
+
+#[derive(Deserialize)]
+pub struct NewActivityPost {
+    client: String,
+    idea_id: String,
+    title: String,
+    #[serde(default)]
+    category: String,
+    #[serde(default)]
+    note: String,
+}
+
+/// Shows your friends something you did, with your sentence. The same `client` twice posts once.
+#[tauri::command(async)]
+pub fn post_activity(state: State<'_, AppState>, post: NewActivityPost) -> Res<i64> {
+    if !shareable_id(&post.idea_id) {
+        return Err("This idea can’t be shown to friends.".into());
+    }
+    let s = live_session(&state)?;
+    Client::new()
+        .map_err(err)?
+        .post_activity(&s, &post.client, &post.idea_id, &post.title, &post.category, &post.note)
         .map_err(err)
 }
 

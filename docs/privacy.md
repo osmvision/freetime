@@ -59,9 +59,11 @@ To work, the app contacts these services, and only for what you see on screen:
   days are deleted.
 - For the ranking: your points per day (at most 20), how many tickets you stamped, the badges you
   earned and your best weekly streak. Your history itself stays on your PC.
-- What you choose to share in the friends' feed (an idea you did, your quiz score), and your
-  reactions to friends' posts. Posts are deleted automatically after 30 days, and you can delete
-  them yourself at any time. By default the app asks before each share.
+- What you choose to show in the friends' feed (an idea you did, the sentence you wrote about it, your quiz
+  score), and your reactions to friends' posts. Friends see a post for 7 days. Posts are deleted
+  automatically after 30 days, and you can delete them yourself at any time. By default the app asks each
+  time, and nothing is posted unless you say so. When a post is about a Steam game or a YouTube video, the
+  app loads its picture from Steam or YouTube, as it does for your own ideas.
 - Quiz duels you play with friends: who played, the questions, your answers and the scores.
   Duels older than 30 days no longer show in the app; they are part of your data export, and
   deleted with your account.
@@ -104,8 +106,8 @@ Closed reports and their photos are deleted after one year. Deleting your accoun
 
 - Your friends, and people you have a pending request with, see your name, avatar, bio and status.
 - Your profile photo follows the same visibility as your avatar.
-- Your friends see what you share in the feed, and which reactions you gave. Only you see how
-  many reactions your posts got.
+- Your friends see what you share in the feed, if you were already friends when you shared it, and which
+  reactions you gave. Only you see how many reactions your posts got.
 - Your friends see your ranking card: points this season, tier, tickets stamped, badges and best
   streak.
 - **Only if you turn on "Let others find me"** (the same switch as "Show me on the global

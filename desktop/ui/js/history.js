@@ -5,7 +5,7 @@ import { btn, categoryIcon, emptyState, errText, h, icon, pageHead, toast } from
 import { photo } from './photos.js';
 import { recapPanel } from './recap.js';
 import { renderBook } from './book.js';
-import { offerShare } from './feed.js';
+import { canShow, offerShare, openShow, showableEntry } from './feed.js';
 
 let tab = 'trips';
 
@@ -128,6 +128,8 @@ function timeline(entries, root, ctx) {
     }
     box.append(entryRow(e, root, ctx));
   }
+  // Signed in, with a friend to show it to: the buttons appear without holding the page back.
+  if (box.querySelector('.entry-show')) canShow().then((yes) => { for (const b of box.querySelectorAll('.entry-show')) b.hidden = !yes; });
   return box;
 }
 
@@ -136,7 +138,7 @@ function entryRow(e, root, ctx) {
     try {
       // Pressed again: the rating goes, the pick stays done.
       await api.rate(e.id, e.ts, e.rating === rating ? null : rating);
-      if (rating > 0 && e.rating !== rating) offerShare({ kind: 'pick', idea_id: e.id, title: e.title, category: e.category ?? '', detail: '' });
+      if (rating > 0 && e.rating !== rating) offerShare(e);
       const main = document.getElementById('main');
       const y = main.scrollTop;
       await render(root, ctx, { quiet: true });
@@ -161,6 +163,11 @@ function entryRow(e, root, ctx) {
       h('div', { class: 'entry-title', title: e.title }, e.title),
       h('div', { class: 'entry-sub' }, `${e.category_label} · ${e.time}`),
     ),
-    h('div', { class: 'toggles' }, toggle(1, 'thumbs-up', 'Loved it'), toggle(-1, 'thumbs-down', 'Not for me')),
+    h('div', { class: 'toggles' },
+      // Done this week, and not answered "didn't do it".
+      showableEntry(e) && e.rating !== 0
+        ? h('button', { type: 'button', class: 'toggle entry-show', hidden: true, title: 'Show your friends', 'aria-label': `Show your friends: ${e.title}`, onclick: () => openShow(e) }, icon('send'))
+        : null,
+      toggle(1, 'thumbs-up', 'Loved it'), toggle(-1, 'thumbs-down', 'Not for me')),
   );
 }

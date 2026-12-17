@@ -909,6 +909,87 @@ test('feed: values are checked, posts expire, sharing is capped, export and dele
   });
 });
 
+const UUID = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const postNote = (q, note, { client = 1, idea = 'idea:run-5k', title = 'Easy 5 km run' } = {}) =>
+  q.one('select public.post_activity($1, $2, $3, $4, $5) as id', [UUID(client), idea, title, 'sport', note]);
+const feedOf = (step, who) => step(who, (q) => q.rows('select id, author, note from public.friend_feed()'));
+
+test('feed: a sentence is posted once, whatever the app sends again', async () => {
+  await withPeople(async ({ step }) => {
+    await befriend(ALICE, BOB);
+    assert.deepEqual((await step(ALICE, (q) => q.one('select public.feed_options() as o'))).o, { friends: 1 });
+    assert.deepEqual((await step(CAROL, (q) => q.one('select public.feed_options() as o'))).o, { friends: 0 });
+
+    const { id } = await step(ALICE, (q) => postNote(q, '  Windy, worth it  '));
+    assert.equal((await step(ALICE, (q) => postNote(q, 'Windy, worth it'))).id, id, 'the same send again');
+    assert.equal((await step(ALICE, (q) => postNote(q, 'Something else', { client: 2 }))).id, id, 'the same idea soon after');
+    assert.deepEqual((await feedOf(step, BOB)).map((p) => [p.author, p.note]), [[ALICE, 'Windy, worth it']], 'a sentence is never rewritten');
+    assert.equal((await feedOf(step, CAROL)).length, 0, 'a stranger sees nothing');
+
+    // A plain ticket gains a sentence, once.
+    const plain = (await step(ALICE, (q) => q.one("select public.share_post('pick', 'idea:chess', 'Chess', 'game', '') as id"))).id;
+    assert.equal((await step(ALICE, (q) => postNote(q, 'Lost again', { client: 3, idea: 'idea:chess' }))).id, plain);
+    assert.equal((await feedOf(step, BOB)).find((p) => p.id === plain).note, 'Lost again');
+
+    // Someone else may use the same number.
+    await step(BOB, (q) => postNote(q, 'Mine', { client: 1 }));
+    assert.equal((await feedOf(step, ALICE)).length, 3);
+
+    const data = (await step(ALICE, (q) => q.one('select public.export_my_data() as d'))).d;
+    assert.deepEqual(data.sentences_you_posted.map((s) => s.note).sort(), ['Lost again', 'Windy, worth it'], 'yours, and nobody else’s');
+    assert.ok(data.tower_duels && data.game_presence && data.posts_you_shared.length === 2, 'the rest of the export is still there');
+  });
+});
+
+test('feed: what a post refuses', async () => {
+  await withPeople(async ({ step }) => {
+    const refused = (note, options, pattern) => step(ALICE, async (q) => { await fails(postNote(q, note, options), pattern); });
+    await refused('x'.repeat(201), {}, /violates check constraint/);
+    await refused('two\nlines', {}, /violates check constraint/);
+    await refused('hi', { idea: 'javascript:alert(1)' }, /violates check constraint/);
+    await step(ALICE, async (q) => {
+      await fails(q.one("select public.post_activity(null, 'idea:run-5k', 'Run', 'sport', '')"), /needs its number/);
+    });
+    for (let i = 1; i <= 20; i++) await step(ALICE, (q) => postNote(q, '', { client: i, idea: `idea:n${i}` }));
+    await refused('One too many', { client: 21, idea: 'idea:n21' }, /shared a lot today/);
+    await step(null, async (q) => { await fails(q.one('select public.feed_options()'), /permission denied/); });
+    await step(null, async (q) => { await fails(postNote(q, 'hi'), /permission denied/); });
+    await step(ALICE, async (q) => { await fails(q.rows('select note from public.posts'), /permission denied/); });
+  });
+});
+
+test('feed: only the friends you had when you posted, for reading and for reacting', async () => {
+  await withPeople(async ({ step }) => {
+    await befriend(ALICE, BOB);
+    const { id } = await step(ALICE, (q) => postNote(q, 'Windy'));
+    const pair = 'least(requester, addressee) = least($1::uuid, $2::uuid) and greatest(requester, addressee) = greatest($1::uuid, $2::uuid)';
+    const react = (who) => step(who, (q) => q.one("select public.toggle_reaction($1, 'fire') as on", [id]));
+
+    await befriend(ALICE, CAROL);
+    await db.query(`update public.friendships set accepted_at = now() + interval '1 minute' where ${pair}`, [ALICE, CAROL]);
+    assert.equal((await feedOf(step, CAROL)).length, 0, 'a friend added after the post');
+    await step(CAROL, async (q) => { await fails(q.one("select public.toggle_reaction($1, 'fire')", [id]), /friends' posts/); });
+    assert.equal((await feedOf(step, BOB)).length, 1);
+    assert.equal((await react(BOB)).on, true);
+
+    // Ended, then friends again: the old posts stay closed.
+    await db.query(`delete from public.friendships where ${pair}`, [ALICE, BOB]);
+    assert.equal((await feedOf(step, BOB)).length, 0);
+    await befriend(BOB, ALICE);
+    await db.query(`update public.friendships set accepted_at = now() + interval '1 minute' where ${pair}`, [ALICE, BOB]);
+    assert.equal((await feedOf(step, BOB)).length, 0);
+
+    // Waiting requests show nothing, and a block hides at once.
+    await db.query(`update public.friendships set accepted_at = null, status = 'pending' where ${pair}`, [ALICE, BOB]);
+    assert.equal((await feedOf(step, BOB)).length, 0);
+    await db.query(`update public.friendships set status = 'accepted', accepted_at = now() - interval '1 day' where ${pair}`, [ALICE, BOB]);
+    assert.equal((await feedOf(step, BOB)).length, 1);
+    await step(ALICE, (q) => q.rows('insert into public.blocks (blocker, blocked) values ($1, $2)', [ALICE, BOB]));
+    assert.equal((await feedOf(step, BOB)).length, 0);
+    assert.equal((await feedOf(step, ALICE)).length, 1, 'your own stays yours');
+  });
+});
+
 // ---------------------------------------------------------------- streaks together
 
 test('streaks together: only accepted, past invites between friends count', async () => {
@@ -2481,6 +2562,41 @@ test('tower duels: the migration only adds, the export keeps everything, and the
   assert.deepEqual(Object.fromEntries(await snapshot()), Object.fromEntries(before));
   assert.deepEqual(await exported(), exportBefore);
   // And it can be applied again afterwards.
+  await old.exec(readFileSync(join(migrations, file), 'utf8'));
+  await old.close();
+});
+
+test('feed: the migration touches only the feed, and the undo steps restore what was there', async () => {
+  const file = '20261217120000_feed_notes.sql';
+  const old = new PGlite();
+  await old.exec(readFileSync(join(here, 'supabase-shim.sql'), 'utf8'));
+  for (const f of readdirSync(migrations).filter((f) => f.endsWith('.sql') && f < file).sort()) {
+    await old.exec(readFileSync(join(migrations, f), 'utf8'));
+  }
+  await old.query('insert into auth.users (id, email) values ($1, $2)', [ALICE, 'a@test']);
+  await old.query("insert into public.posts (author, kind, idea_id, title) values ($1, 'pick', 'idea:a', 'Before')", [ALICE]);
+  const snapshot = async () => Object.fromEntries((await old.query(`
+    select p.oid::regprocedure::text as name, concat_ws('|', pg_get_functiondef(p.oid), p.proowner, p.proacl::text) as def
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('public', 'private') and p.prokind = 'f'
+    union all
+    select c.oid::regclass::text || '.' || a.attname, concat_ws('|', format_type(a.atttypid, a.atttypmod), a.attnotnull, a.attacl::text)
+    from pg_attribute a join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname in ('public', 'private') and a.attnum > 0 and not a.attisdropped and c.relkind in ('r', 'i')
+    union all
+    select c.oid::regclass::text, concat_ws('|', c.relrowsecurity, c.relacl::text)
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname in ('public', 'private') and c.relkind = 'r'`)).rows.map((r) => [r.name, r.def]));
+  const before = await snapshot();
+  await old.exec(readFileSync(join(migrations, file), 'utf8'));
+  const after = await snapshot();
+  assert.deepEqual(Object.keys(before).filter((k) => after[k] !== before[k]).sort(),
+    ['export_my_data()', 'friend_feed(integer)', 'toggle_reaction(bigint,text)']);
+  assert.equal((await old.query('select note from public.posts')).rows[0].note, '', 'old posts stay, without a sentence');
+
+  const undo = readFileSync(join(here, '../../docs/feed-release.md'), 'utf8').match(/```sql\r?\n(-- undo[\s\S]*?)```/);
+  assert.ok(undo, 'the release document has its undo script');
+  await old.exec(undo[1]);
+  assert.deepEqual(await snapshot(), before);
+  assert.equal((await old.query('select title from public.posts')).rows[0].title, 'Before');
   await old.exec(readFileSync(join(migrations, file), 'utf8'));
   await old.close();
 });

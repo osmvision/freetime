@@ -24,7 +24,7 @@ import { creditLine, photo, photoFor } from './photos.js';
 import { freeStrip, invitable, invitePanel } from './together.js';
 import { streakChip, weekStrip } from './recap.js';
 import { todayStrip } from './book.js';
-import { offerShare } from './feed.js';
+import { offerShare, showStep } from './feed.js';
 import { shareTicket } from './share.js';
 import { renderPlayNow } from './play-now.js';
 import { openStamp } from './stamp.js';
@@ -815,8 +815,9 @@ async function finishNow(n) {
   let rated = null;
   let mark = null;
   try {
-    const { stamped, rating } = await openStamp({
+    const { stamped, rating, asked } = await openStamp({
       pick: n,
+      next: showStep(n),
       commit: async (imprint) => {
         const news = await api.stampPick(n.id, n.ts, imprint);
         mark = imprint;
@@ -842,7 +843,7 @@ async function finishNow(n) {
     renderHead();
     // "I'm done" is gone with its strip: the keyboard carries on from the ticket.
     if (document.activeElement === document.body) els.results.querySelector('.btn:not(:disabled)')?.focus({ preventScroll: true });
-    if (rating > 0) offerShare({ kind: 'pick', idea_id: n.id, title: n.title, category: n.category ?? '', detail: '' });
+    if (rating > 0 && !asked) offerShare(n);
   } finally {
     state.stamping = false;
   }
@@ -892,7 +893,7 @@ function renderRate() {
       toast(rating > 0 ? 'Noted: more ideas like that' : rating < 0 ? 'Noted: fewer ideas like that' : 'Skipped', 'ok');
       if (p === n) setNow(null);
       else renderRate();
-      if (rating > 0) offerShare({ kind: 'pick', idea_id: p.id, title: p.title, category: p.category ?? '', detail: '' });
+      if (rating > 0) offerShare(p);
     } catch (e) {
       toast(errText(e), 'error');
       if (p === n) setNow(null); // gone from the history (cleared elsewhere): don't stay stuck on it

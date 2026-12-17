@@ -127,6 +127,8 @@ fn main() {
             plans::forget_preferences,
             feed::friend_feed,
             feed::share_post,
+            feed::feed_options,
+            feed::post_activity,
             feed::delete_post,
             feed::toggle_reaction,
             feed::get_social_prefs,

@@ -102,15 +102,16 @@ let current = null; // one window at a time: a second call gets the first one's 
 
 /**
  * Opens the stamping window. `commit(imprint)` saves the stamp and returns the news; `rate(1 | -1 |
- * null)` saves the answer to "How was it?"; `flyTo()` is where the ticket goes at the end. Resolves
- * once the window is closed, with `{ stamped, rating }`.
+ * null)` saves the answer to "How was it?"; `flyTo()` is where the ticket goes at the end. `next` (a promise) may
+ * bring one last step: a function that makes it, `(done) => element`, or null. Resolves once the window is closed,
+ * with `{ stamped, rating, asked }`; `asked`: the last step was shown.
  */
 export function openStamp(options) {
   current ??= run(options, () => (current = null));
   return current;
 }
 
-function run({ pick, commit, rate, flyTo }, onClosed) {
+function run({ pick, commit, rate, flyTo, next = null }, onClosed) {
   return new Promise((resolve) => {
     const previousFocus = document.activeElement;
     const still = reducedMotion;
@@ -170,12 +171,13 @@ function run({ pick, commit, rate, flyTo }, onClosed) {
 
     // ---------------------------------------------------------------- state
 
-    // enter > ready <> hold > windup > slam > stop > lift > settle > rating > punch > news > fly > closed
+    // enter > ready <> hold > windup > slam > stop > lift > settle > rating > punch > news > next > fly > closed
     let phase = 'enter';
     let since = 0; // when the phase began
     let attempt = 0; // a failed save starts a new one; late callbacks of the old one are ignored
     let saved = null; // the save under way: resolves to { news } or { error }, never rejects
     let rated = false;
+    let asked = false; // the last step was shown
     let rating = null;
     let mark = null;
     let release = null; // ends the current pause early
@@ -510,8 +512,27 @@ function run({ pick, commit, rate, flyTo }, onClosed) {
       tellRating();
       await showNews(result.news);
       if (phase === 'closed') return;
+      await lastStep();
+      if (phase === 'closed') return;
       await fly();
-      if (phase !== 'closed') end({ stamped: true, rating });
+      if (phase !== 'closed') end({ stamped: true, rating, asked });
+    }
+
+    /** The step `next` brings, if it is ready: a slow network never holds the ticket back. */
+    async function lastStep() {
+      const make = await Promise.race([Promise.resolve(next).catch(() => null), new Promise((late) => setTimeout(late, 400, null))]);
+      if (!make || phase === 'closed') return;
+      asked = true;
+      question.hidden = true;
+      newsBox.replaceChildren();
+      await new Promise((done) => {
+        const step = make(done);
+        step.classList.add('stp-step', 'stp-next');
+        stub.append(step);
+        go('next');
+        // On a phone, the keyboard would cover the ticket before you decide.
+        step.querySelector(matchMedia('(pointer: coarse)').matches ? 'button' : 'textarea, button')?.focus();
+      });
     }
 
     function tellRating() {
@@ -608,7 +629,7 @@ function run({ pick, commit, rate, flyTo }, onClosed) {
         return resolve({ stamped: false, rating: null });
       }
       tellRating();
-      resolve({ stamped: true, rating });
+      resolve({ stamped: true, rating, asked });
     }
 
     function end(answer) {
@@ -645,6 +666,8 @@ function run({ pick, commit, rate, flyTo }, onClosed) {
       }
       if (e.key === 'Tab') return trap(e);
       const enter = e.key === 'Enter' || e.key === ' ';
+      // Typing your sentence in the last step. The Enter that answered "How was it?", still held down, must not post it.
+      if (e.target.closest?.('textarea')) return e.repeat && e.key === 'Enter' ? e.preventDefault() : undefined;
       // A key kept down must not go on and press the next button that gets the focus.
       if (e.repeat && enter) return e.preventDefault();
       if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
@@ -667,7 +690,7 @@ function run({ pick, commit, rate, flyTo }, onClosed) {
     }
 
     function trap(e) {
-      const stops = [...dialog.querySelectorAll('button, input')].filter((el) => !el.disabled && el.getClientRects().length);
+      const stops = [...dialog.querySelectorAll('button, input, textarea')].filter((el) => !el.disabled && el.getClientRects().length);
       const first = stops[0];
       const end = stops[stops.length - 1];
       const here = document.activeElement;
