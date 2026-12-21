@@ -3,6 +3,9 @@
 Last updated: 21 December 2026. In plain words: what freetime stores, where, and how you stay in
 control.
 
+freetime is made and run by osmvision and Julien ([Julien-13](https://github.com/Julien-13)). They decide how your data
+is used. Write to them at [freetime.cesi@gmail.com](mailto:freetime.cesi@gmail.com).
+
 ## The short version
 
 - freetime works **without an account**. In the Windows app, your data then stays on your PC.
