@@ -13,6 +13,6 @@
     "@fontsource/barlow-condensed": "^5.3.1",
     "@fontsource/courier-prime": "^5.3.1",
     "@tauri-apps/cli": "^2",
-    "lucide-static": "^1.90.0"
+    "lucide-static": "^1.94.0"
   }
 }
