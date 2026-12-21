@@ -189,8 +189,9 @@ You can, from the app (Settings → Profile):
 - **Edit your profile** (right to rectification).
 - **Delete your account** (right to erasure).
 
-For anything else, including objecting to a use of your data, write to us from the app: Settings → Support → Report a problem.
-It is private, and works without an account. You can also complain to
+For anything else, including objecting to a use of your data, write to
+[freetime.cesi@gmail.com](mailto:freetime.cesi@gmail.com), or from the app: Settings → Support → Report a problem (it works
+without an account). Both are private. You can also complain to
 your data protection authority (in France, the CNIL: https://www.cnil.fr).
 
 ## Age
@@ -201,8 +202,8 @@ Online profiles are for people aged 15 and over.
 
 Sign-in happens on Google's page: freetime never sees your Google password. The Windows app keeps your session
 in Windows Credential Manager. Every table in the database is protected by access rules that are
-tested automatically. If you find a security problem, please report it privately to the
-maintainers rather than in a public issue.
+tested automatically. If you find a security problem, please report it privately, to the same
+address, rather than in a public issue.
 
 ## Changes
 
