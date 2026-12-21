@@ -169,7 +169,7 @@ function you(answers) {
     h('div', { class: 'look' }, preview, h('label', { class: 'field look-name' }, h('span', { class: 'field-label' }, 'Your name'), name)),
     h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Pick an icon'), icons),
     h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'And a color'), colors),
-    h('p', { class: 'hint' }, 'Stays on this PC. Friends see it only if you share your friend code or sign in.'),
+    h('p', { class: 'hint' }, 'Kept on this device. Friends see it only if you share your friend code or sign in.'),
   ];
 }
 

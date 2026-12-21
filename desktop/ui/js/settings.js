@@ -336,7 +336,7 @@ function dataSection(s) {
   return section(
     'folder-open',
     'Your data',
-    inTauri ? 'Settings, history and caches stay on this computer. API keys are stored in plain text in the config file.' : 'Preferences and history stay in this browser. Personal API keys last for this tab session. Clearing browser data removes local data.',
+    inTauri ? 'Settings, history and caches stay on this computer. API keys are stored in plain text in the config file.' : 'Preferences and history are kept in this browser. Our server reads them to work out your ideas, and forgets them. Personal API keys last for this tab session. Clearing browser data removes local data.',
     null,
     h(
       'div',
@@ -461,7 +461,7 @@ function myIdeasSection(ctx) {
   return section(
     'pencil',
     'Your own ideas',
-    'Things you like doing that freetime doesn’t know about. They stay on this device.',
+    'Things you like doing that freetime doesn’t know about. They are kept on this device.',
     null,
     h(
       'div',

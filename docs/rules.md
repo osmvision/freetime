@@ -23,8 +23,11 @@ Use **Report** on a post, a message or a player. The person is not told who repo
 soon as you report it. If it is about hate, sexual content, violence or self-harm, your friend's other friends stop seeing it
 too, until we have looked. You can also block someone at any time.
 
-The freetime team reads the reports. We can remove what breaks the rules, and close an account when it is serious or
-keeps happening. If you think we got it wrong, write to us from Settings → Support.
+The freetime team reads the reports. We can remove what breaks the rules, send a warning, and close an account when it is serious
+or keeps happening. If your post is hidden or removed, the app tells you, with the reason. If you reported something, the app tells
+you what we decided. Hiding a post is automatic; every other decision is made by a person.
+
+If you think we got it wrong, write to us from Settings → Support: a person looks again. You can also go to court.
 
 **If someone is in danger**, don't wait for us: call the emergency number where you are (112 in the European Union).
 
@@ -53,8 +56,13 @@ Utilise **Signaler** sur une publication, un message ou un joueur. La personne n
 une publication dès que tu l'as signalée. S'il s'agit de haine, de contenu sexuel, de violence ou d'automutilation, les autres
 amis de la personne ne la voient plus non plus, jusqu'à ce que nous ayons regardé. Tu peux aussi bloquer quelqu'un à tout moment.
 
-L'équipe freetime lit les signalements. Nous pouvons retirer ce qui ne respecte pas les règles, et fermer un compte si c'est
-grave ou si cela se répète. Si tu penses que nous nous sommes trompés, écris-nous depuis Réglages → Support.
+L'équipe freetime lit les signalements. Nous pouvons retirer ce qui ne respecte pas les règles, envoyer un avertissement, et fermer
+un compte si c'est grave ou si cela se répète. Si ta publication est masquée ou retirée, l'appli te le dit, avec la raison. Si tu
+as signalé quelque chose, l'appli te dit ce que nous avons décidé. Le masquage d'une publication est automatique ; toutes les autres
+décisions sont prises par une personne.
+
+Si tu penses que nous nous sommes trompés, écris-nous depuis Réglages → Support : une personne regarde à nouveau. Tu peux aussi
+saisir la justice.
 
 **Si quelqu'un est en danger**, ne nous attends pas : appelle le numéro d'urgence de ton pays (112 dans l'Union européenne).
 

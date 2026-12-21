@@ -6104,6 +6104,12 @@ body[data-view="messages"] .assistant-panel {
   text-align: center;
 }
 
+.notices { width: min(520px, 100%); }
+.notices article { padding-bottom: 18px; margin-bottom: 18px; border-bottom: 1px dashed var(--line); }
+.notices h3 { margin: 0 0 6px; }
+.notices p { margin: 0 0 6px; }
+.notice-post { font-weight: 700; overflow-wrap: anywhere; }
+
 /* Mobile web shell. Shared measurements include display zoom, browser chrome,
    the software keyboard and the safe areas of installed PWAs. */
 :root {

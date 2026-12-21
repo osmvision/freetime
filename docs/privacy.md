@@ -1,16 +1,21 @@
 # freetime privacy policy
 
-Last updated: 19 November 2026. In plain words: what freetime stores, where, and how you stay in
+Last updated: 21 December 2026. In plain words: what freetime stores, where, and how you stay in
 control.
+
+freetime is made and run by osmvision and Julien ([Julien-13](https://github.com/Julien-13)). They decide how your data
+is used. Write to them at [freetime.cesi@gmail.com](mailto:freetime.cesi@gmail.com).
 
 ## The short version
 
-- freetime works **without an account**. Used that way, your data stays on your PC.
+- freetime works **without an account**. In the Windows app, your data then stays on your PC.
+- The **web version** works out your ideas on our server: your browser sends it what it needs, and it keeps none of it
+  (see "The web version" below).
 - The **online profile is optional**. If you sign in, we store the minimum needed for friends and
   messages, in the European Union, and you can export or delete it from the app at any time.
 - No ads. Your data is not sold, rented or used to profile you for anyone else.
 
-## On your PC (always)
+## On your PC (the Windows app)
 
 Settings, your picks history and ratings, the marks of your stamps (where you pressed, the tilt and
 the ink), your paper town, your "not now" answers on Discover ("too long",
@@ -33,10 +38,31 @@ To work, the app contacts these services, and only for what you see on screen:
 | Epic Games Store | This week's free games | Your country code |
 | Open Trivia Database | The bonus quiz (English), only when you open it | Nothing about you: a plain request for 5 questions |
 | YouTube (RSS) | Video picks | The channels in your settings |
+| YouTube, with your own API key | Videos for your interests | Your interests and your key |
 | freetime's YouTube search (Supabase) | Videos for your interests | Your interests, one at a time, with no account or ID. Results are shared by everyone who likes the same topic |
 | GitHub | Checking for a new version (Settings → Updates, can be turned off) | Nothing about you: a plain download of the version list |
 | Steam on your PC | "Import my games", only when you click it | Read locally: your game list and playtime. No login data |
 | Mistral AI | The assistant with your own API key, only when you write to it | Your messages and a short context: the date, the weather, what you set on Discover, your interests, the ideas on screen and your last few picks |
+
+## The web version
+
+Used in a browser, freetime keeps your settings, history, ratings, quizzes, imported Steam games, town and conversation with the
+assistant in that browser's storage. Your own API keys (Steam, YouTube, Mistral) are kept for the tab only. If you sign in, your
+session is kept in the browser too. Clearing the site's data removes all of it.
+
+The Windows app works out your ideas on your PC. The web version does it on our server, so your browser sends there:
+
+| What | When |
+| --- | --- |
+| Your settings, history, ratings, quizzes, Steam game list and the ideas on screen | When you ask for ideas, or use anything that reads or changes them |
+| Your history and quizzes only | To count your points, if you are signed in |
+| One of your own API keys | Only for what needs it: YouTube when your videos are refreshed, Steam when you import your games, Mistral when you write to the assistant. Otherwise only whether you have set one |
+| Your sign-in token | With every request, if you are signed in, to act for your account |
+| What you type or choose | When you use it: a message, a post, a city |
+
+The server uses this to answer, then forgets it: it writes none of it to a disk or a log. It contacts the services in the table above for
+you. It runs at Render (an American company), on machines in Frankfurt, Germany. Like the host of any website, Render sees your network
+address.
 
 ## Online profile (only if you sign in)
 
@@ -53,14 +79,15 @@ To work, the app contacts these services, and only for what you see on screen:
   on them (which emoji, and who). You can edit a message you sent for 15 minutes; it then shows
   "edited", and its earlier versions are kept apart, readable only by the freetime team, so that
   a report can't be emptied by editing. They are deleted with the message or your account.
-- Reports you make: the reason, your details, and for a post of the feed, a copy of its words.
+- Reports you make: the reason, your details, the messages you attach, and for a post of the feed, a copy of its words.
+- What the team decided about your posts and your reports: the decision, the reason, the title of the post, and when you read it.
 - Rarely, a surprise the freetime team leaves for your account only (shown once when you open the
   app): its words, if any, and when you opened it. It is part of your data export once opened, and
   deleted with your account.
 - If you use the free assistant: how many messages you sent today, for the daily limit. Older
   days are deleted.
 - For the ranking: your points per day (at most 20), how many tickets you stamped, the badges you
-  earned and your best weekly streak. Your history itself stays on your PC.
+  earned and your best weekly streak. Your history itself is not stored online.
 - What you choose to show in the friends' feed (an idea you did, the sentence you wrote about it, your quiz
   score), and your reactions to friends' posts. Friends see a post for 7 days. Posts are deleted
   automatically after 30 days, and you can delete them yourself at any time. By default the app asks each
@@ -93,7 +120,7 @@ To work, the app contacts these services, and only for what you see on screen:
 Signed in and without your own Mistral key, the assistant goes through our server: your messages
 and the short context above are forwarded to Mistral AI (France) to write the answer, then
 streamed back to you. We don't store the messages or the answers; the conversation is only kept
-on your PC.
+on your device.
 
 **Problem reports**
 
@@ -137,12 +164,13 @@ Closed reports and their photos are deleted after one year. Deleting your accoun
   person made, or when the law requires it.
 - Reports are read only by the freetime team. The reported person is not told who reported them. A post
   you report disappears from your feed, and for a serious reason, from everyone's except its author's, until the team has looked.
+  The author is told when a post is hidden or removed, and why. You are told what was decided about your report.
 
 **Where**
 
-Data is hosted by Supabase in the European Union (Ireland). Sign-in goes through Google. The free
-assistant's answers are written by Mistral AI, in the European Union. All three act as our
-processors.
+Accounts and everything online are stored by Supabase in the European Union (Ireland). The web version runs at Render, in
+Germany, and stores nothing. The free assistant's answers are written by Mistral AI, in the European Union. These three work
+for us, as our processors. Sign-in goes through Google, under Google's own privacy policy. This website is hosted by GitHub Pages.
 
 **Legal basis**
 
@@ -153,7 +181,8 @@ in keeping the service safe (reports, rate limits, blocking).
 
 As long as your account exists. Deleting a message removes it. Deleting your account removes your
 login, profile, friendships, blocks, the messages you sent and your assistant count, immediately. Reports are kept for up
-to one year after they are handled, with the copy of a reported post but without your name on it.
+to one year after they are handled, with the copy of a reported post but without your name on it. What we told you about a
+decision is deleted after one year.
 
 ## Your rights
 
@@ -163,8 +192,9 @@ You can, from the app (Settings → Profile):
 - **Edit your profile** (right to rectification).
 - **Delete your account** (right to erasure).
 
-For anything else, including objecting to a use of your data, open an issue at
-https://github.com/osmvision/freetime/issues or contact the maintainers. You can also complain to
+For anything else, including objecting to a use of your data, write to
+[freetime.cesi@gmail.com](mailto:freetime.cesi@gmail.com), or from the app: Settings → Support → Report a problem (it works
+without an account). Both are private. You can also complain to
 your data protection authority (in France, the CNIL: https://www.cnil.fr).
 
 ## Age
@@ -173,10 +203,10 @@ Online profiles are for people aged 15 and over.
 
 ## Security
 
-Sign-in happens in your own browser: freetime never sees your Google password. Your session is kept
+Sign-in happens on Google's page: freetime never sees your Google password. The Windows app keeps your session
 in Windows Credential Manager. Every table in the database is protected by access rules that are
-tested automatically. If you find a security problem, please report it privately to the
-maintainers rather than in a public issue.
+tested automatically. If you find a security problem, please report it privately, to the same
+address, rather than in a public issue.
 
 ## Changes
 

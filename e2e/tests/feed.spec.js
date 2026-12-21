@@ -44,6 +44,10 @@ async function signIn(page, server) {
     support_tickets: () => [],
     reported_posts: () => server.reported ?? [],
     decide_reported_post: ({ report }) => { server.reported = server.reported.filter((r) => r.id !== report); return null; },
+    reported_people: () => server.people ?? [],
+    decide_reported_person: ({ report }) => { server.people = server.people.filter((r) => r.id !== report); return null; },
+    my_notices: () => server.notices ?? [],
+    notices_seen: () => { server.notices = []; return null; },
     social_overview: () => ({ friends: [], conversations: [] }),
     my_matches: () => [], my_duels: () => [], invites: () => [], tower_duels: () => ({ supported: false, duels: [] }),
   };
@@ -55,7 +59,7 @@ async function signIn(page, server) {
       const { authorization, ...headers } = route.request().headers();
       return route.continue({ headers });
     }
-    if (['post_activity', 'share_post', 'delete_post', 'toggle_reaction', 'report_post', 'block_user', 'decide_reported_post'].includes(cmd)) server.calls.push({ cmd, args });
+    if (['post_activity', 'share_post', 'delete_post', 'toggle_reaction', 'report_post', 'block_user', 'decide_reported_post', 'decide_reported_person', 'notices_seen'].includes(cmd)) server.calls.push({ cmd, args });
     if (cmd === 'post_activity' && server.fail > 0) {
       server.fail -= 1;
       return route.fulfill({ status: 502, json: { error: 'network error: connection failed' } });
@@ -283,6 +287,52 @@ test('feed: an admin keeps or removes a reported post', async ({ page }) => {
   await expect(box.locator('.ticket')).toHaveCount(0);
   expect(server.calls.map((c) => c.args)).toEqual([{ report: 1, remove: true }, { report: 2, remove: false }]);
   expect(errors).toEqual([]);
+});
+
+test('an admin reads a report about a person, with the attached messages, and sends a warning', async ({ page }) => {
+  const server = { admin: true, people: [{ id: 5, reason: 'harassment', details: 'Every day', name: 'Sam', messages: ['Something nasty'], created_at: new Date().toISOString() }] };
+  const errors = await open(page, server);
+  await expect(page.getByRole('button', { name: /Tickets/ }).first()).toContainText('1');
+  await page.getByRole('button', { name: /Tickets/ }).first().click();
+  const report = page.locator('.reported .ticket');
+  await expect(report).toContainText('Something nasty');
+  await report.getByRole('button', { name: 'Send a warning' }).click();
+  await expect(report).toHaveCount(0);
+  expect(server.calls.map((c) => c.args)).toEqual([{ report: 5, warn: true }]);
+  expect(errors).toEqual([]);
+});
+
+test('the team’s decisions are shown once, with the reason', async ({ page }) => {
+  const notice = (id, kind, title) => ({ id, kind, title, reason: 'hate', created_at: new Date().toISOString() });
+  const server = { notices: [notice(3, 'post_removed', 'A run'), notice(4, 'report_kept', 'Fold a paper crane'), notice(9, 'not_known_yet', '')] };
+  const errors = await open(page, server);
+  const box = page.getByRole('dialog', { name: 'From the freetime team' });
+  await expect(box.locator('article')).toHaveCount(2);
+  await expect(box.locator('article').first()).toContainText('Your post was removed');
+  await expect(box.locator('article').first()).toContainText('A run');
+  await expect(box.locator('article').first()).toContainText('Reason given: Hate');
+  await box.getByRole('button', { name: 'OK' }).click();
+  await expect(box).toHaveCount(0);
+  expect(server.calls).toEqual([{ cmd: 'notices_seen', args: { last: 4 } }]);
+  await page.reload();
+  await expect(page.locator('.coupon')).toBeVisible({ timeout: 20000 });
+  await expect(box).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('the web server only gets the saved data and the key a command needs', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('freetime.web.keys', JSON.stringify({ steam: 'STEAM-KEY', youtube: 'YOUTUBE-KEY' })));
+  const sent = [];
+  page.on('request', (r) => r.url().endsWith('/api/invoke') && sent.push(r.postDataJSON()));
+  await open(page, {});
+  const of = (cmd) => sent.filter((r) => r.cmd === cmd);
+  await expect.poll(() => of('refresh').length).toBeGreaterThan(0);
+  expect(of('refresh')[0].keys).toEqual({ set: ['steam', 'youtube'], youtube: 'YOUTUBE-KEY' });
+  await page.getByRole('button', { name: /Feed/ }).first().click();
+  await expect.poll(() => of('friend_feed').length).toBeGreaterThan(0);
+  for (const r of of('friend_feed')) expect([r.state, r.keys]).toEqual([{}, { set: ['steam', 'youtube'] }]);
+  expect(Object.keys(of('suggest')[0].state)).toContain('config');
+  expect(sent.filter((r) => r.cmd !== 'refresh' && JSON.stringify(r).includes('-KEY'))).toEqual([]);
 });
 
 test('feed: from History, during the week, in a window of its own', async ({ page }) => {

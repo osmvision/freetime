@@ -49,7 +49,7 @@ const FR = {
     'Un bilan de la semaine (ce que tu as choisi et combien de temps), une série pour les semaines où tu as pris du temps pour toi, et des petits souvenirs : ce que tu faisais il y a un mois, il y a un an.',
   'Your free time is nobody’s business.': 'Ton temps libre ne regarde que toi.',
   'No account needed': 'Pas besoin de compte',
-  'Picks, history and settings stay on your PC. Sign in only if you want friends.': 'Idées, historique et réglages restent sur ton PC. Connecte-toi seulement si tu veux des amis.',
+  'In the Windows app, picks, history and settings stay on your PC. Sign in only if you want friends.': 'Dans l’appli Windows, idées, historique et réglages restent sur ton PC. Connecte-toi seulement si tu veux des amis.',
   'No ads, nothing sold': 'Pas de pub, rien de vendu',
   'No tracking, no profiling. The code is public: anyone can check.': 'Pas de pistage, pas de profilage. Le code est public : tout le monde peut vérifier.',
   'Yours to take back': 'Tes données, tu les reprends',

@@ -57,6 +57,14 @@ pub struct BrowserKeys {
     pub steam: String,
     pub youtube: String,
     pub mistral: String,
+    /// The names of the keys the browser has, without the keys.
+    pub set: Vec<String>,
+}
+
+impl BrowserKeys {
+    fn has(&self, name: &str) -> bool {
+        self.set.iter().any(|n| n == name)
+    }
 }
 
 #[derive(Deserialize)]
@@ -144,11 +152,11 @@ fn settings(state: &BrowserState, keys: &BrowserKeys) -> Value {
         "channels": state.config.youtube.channels,
         "steam": steam::SteamStatus::of(state.library.as_ref()),
         "steam_id": state.config.steam.steam_id,
-        "steam_key_set": !keys.steam.is_empty(),
+        "steam_key_set": keys.has("steam"),
         "steam_key_from_env": false,
-        "youtube_key_set": !keys.youtube.is_empty(),
+        "youtube_key_set": keys.has("youtube"),
         "youtube_key_from_env": false,
-        "mistral_key_set": !keys.mistral.is_empty(),
+        "mistral_key_set": keys.has("mistral"),
         "mistral_key_from_env": false,
         "assistant_model": state.config.assistant.model.as_deref().unwrap_or(assistant::DEFAULT_MODEL),
         "config_path": "Browser storage",
@@ -983,7 +991,7 @@ fn assistant_call(
     keys: &BrowserKeys,
     token: Option<&str>,
 ) -> Result<Value> {
-    let own = !keys.mistral.is_empty();
+    let own = keys.has("mistral");
     let http = if own {
         assistant::Mistral::new()?
     } else {
@@ -1117,6 +1125,21 @@ mod tests {
         assert!(rounds[0]["idea"]["title"].is_string());
         let done = call("finish_puzzle", json!({ "kind": "guess", "secs": 40, "score": 37 }), json!({})).unwrap();
         assert_eq!(done["value"]["solved"]["guess"]["score"], 37);
+    }
+
+    /// Run on an empty state, a command that changes it would send back a patch that erases the browser's history.
+    #[test]
+    fn the_browser_only_leaves_out_the_state_for_commands_that_do_not_use_it() {
+        let page = include_str!("../../desktop/ui/js/web-api.js");
+        let list = page.split("for (const cmd of [").nth(1).and_then(|s| s.split(']').next()).unwrap();
+        let social = include_str!("social.rs");
+        let without = ["send_support_ticket", "support_is_admin", "search_cities", "assistant_models", "assistant_stop"];
+        let names: Vec<&str> = list.split(',').map(|s| s.trim().trim_matches('\'')).collect();
+        assert!(names.len() > 60);
+        for name in names {
+            let there = without.contains(&name) || social.contains(&format!("        \"{name}\" =>"));
+            assert!(there, "{name} is not a command of social.rs");
+        }
     }
 
     #[test]
