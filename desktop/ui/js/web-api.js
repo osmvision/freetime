@@ -127,14 +127,44 @@ async function session() {
   return data.session;
 }
 
+// The server never keeps what it receives, and still only gets what a command uses. Commands missing here get the whole
+// saved state: one that changes it must never work from a part of it.
+const STATE_FOR = { ranked_overview: ['history', 'quiz'], sync_points: ['history', 'quiz'], assistant_status: ['config'] };
+for (const cmd of ['player_card', 'visit_town', 'share_town', 'friend_feed', 'feed_options', 'share_post', 'post_activity', 'delete_post',
+  'toggle_reaction', 'together_streaks', 'set_global_ranking', 'get_account', 'save_profile', 'profile_photos', 'reset_friend_tag',
+  'export_my_data', 'delete_my_account', 'report_post', 'reported_posts', 'decide_reported_post', 'reported_people',
+  'decide_reported_person', 'my_notices', 'notices_seen', 'report_user', 'support_tickets', 'support_ticket_photos',
+  'update_support_ticket', 'social_overview', 'friend_request', 'accept_friend', 'unfriend', 'block_user', 'open_chat', 'friend_groups',
+  'manage_friend_group', 'chat_messages', 'send_message', 'changed_messages', 'react_to_message', 'edit_message', 'my_surprise',
+  'surprise_seen', 'mark_read', 'set_free', 'get_invites', 'send_invites', 'answer_invite', 'cancel_invite', 'meet_people',
+  'request_friend', 'my_duels', 'create_duel', 'duel_questions', 'play_duel', 'drop_duel', 'tower_duels', 'start_tower_round',
+  'create_tower_duel', 'open_tower_duel', 'play_tower_duel', 'drop_tower_duel', 'tower_duel_runs', 'game_action', 'my_matches',
+  'game_leaderboard', 'leave_match', 'match_here', 'head_to_head', 'share_daily_result', 'stop_sharing_daily_results',
+  'friends_daily_results', 'create_evening', 'answer_evening', 'settle_evening', 'cancel_evening', 'my_evenings', 'preferences_status',
+  'forget_preferences', 'hide_match', 'hide_finished_matches', 'send_support_ticket', 'support_is_admin', 'search_cities',
+  'assistant_models', 'assistant_stop']) STATE_FOR[cmd] = [];
+const KEY_FOR = { refresh: 'youtube', steam_import: 'steam', assistant_send: 'mistral' };
+
+function stateFor(cmd) {
+  const state = read();
+  return STATE_FOR[cmd] ? Object.fromEntries(STATE_FOR[cmd].filter((k) => k in state).map((k) => [k, state[k]])) : state;
+}
+
+/** The key a command uses, and only the names of the others: Settings says which ones are set. */
+function keysFor(cmd) {
+  const saved = keys();
+  const set = Object.keys(saved).filter((name) => saved[name]);
+  const name = KEY_FOR[cmd];
+  return name && saved[name] ? { set, [name]: saved[name] } : { set };
+}
+
 async function rpc(cmd, args = {}, signal, applyPatch = true) {
   const current = await session();
   const headers = { 'Content-Type': 'application/json' };
   if (current) headers.Authorization = `Bearer ${current.access_token}`;
-  const ticket = cmd === 'send_support_ticket';
   const response = await fetch('/api/invoke', {
     method: 'POST', headers, signal,
-    body: JSON.stringify({ cmd, args, state: ticket ? {} : read(), keys: ticket ? {} : keys() }),
+    body: JSON.stringify({ cmd, args, state: stateFor(cmd), keys: keysFor(cmd) }),
   });
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || 'The request failed. Try again.');
@@ -288,6 +318,7 @@ async function dispatch(cmd, args) {
       if (args.input[`${name}_key`]?.trim()) secrets[name] = args.input[`${name}_key`].trim();
     }
     sessionStorage.setItem(KEY_STORE, JSON.stringify(secrets));
+    args = { ...args, input: { ...args.input, steam_key: null, youtube_key: null, mistral_key: null } };
   }
   if (cmd === 'refresh') {
     const state = read();
