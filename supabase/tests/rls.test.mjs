@@ -2709,6 +2709,19 @@ test('post reports: the migration can be undone', () => {
     drop table public.post_reports;`);
 });
 
+test('report decisions: the migration can be undone', () => {
+  const before = readFileSync(join(migrations, '20261219120000_post_reports.sql'), 'utf8');
+  const old = (name) => before.match(new RegExp(`create (function public\\.${name}[\\s\\S]*?\\$\\$;)`))[1];
+  return undoes('20261221120000_report_decisions.sql', ['decide_reported_post(bigint,boolean)', 'export_my_data()', 'report_post(bigint,text,text)'], `
+    ${EXPORT} || private.export_my_town() || private.export_my_post_reports();
+    create or replace ${old('report_post')}
+    create or replace ${old('decide_reported_post')}
+    drop function private.export_my_notices(), public.my_notices(), public.notices_seen(bigint), public.reported_people(),
+      public.decide_reported_person(bigint, boolean);
+    drop table public.notices;
+    alter table public.reports drop column decided_at;`);
+});
+
 const reportPost = (q, post, reason = 'spam', details = '') => q.rows('select public.report_post($1, $2, $3)', [post, reason, details]);
 const seesPost = async (q, id) => (await q.rows('select id from public.friend_feed(7)')).some((p) => p.id === id);
 const asAdmin = (id) => db.query('insert into private.admins (user_id) values ($1)', [id]);
@@ -2782,5 +2795,101 @@ test('post reports: only what you can see, never your own, and only admins read 
     // Deleting the account of the author doesn't erase the report.
     await db.query('delete from auth.users where id = $1', [ALICE]);
     assert.deepEqual((await db.query('select author, title from public.post_reports')).rows, [{ author: null, title: 'A run' }]);
+  });
+});
+
+const ADMIN = '00000000-0000-4000-8000-00000000000e';
+const newAdmin = async () => {
+  await db.query("insert into auth.users (id, email) values ($1, 'e@test')", [ADMIN]);
+  await asAdmin(ADMIN);
+};
+const notices = async (q) => (await q.rows('select kind, reason, title from public.my_notices()')).map((n) => [n.kind, n.reason, n.title]);
+const decidePost = (q, id, remove) => q.rows('select public.decide_reported_post($1, $2)', [id, remove]);
+
+test('report decisions: the author and whoever reported are told, once, and nobody else', async () => {
+  await withPeople(async ({ step }) => {
+    await befriend(ALICE, BOB);
+    await befriend(ALICE, CAROL);
+    await db.query("update public.friendships set accepted_at = now() - interval '1 day', created_at = now() - interval '1 day'");
+    await newAdmin();
+    const { id } = await step(ALICE, (q) => share(q, 'A run'));
+    await step(BOB, (q) => reportPost(q, id));
+    assert.deepEqual(await step(ALICE, notices), [], 'not hidden from everyone: nothing to say yet');
+    await step(CAROL, (q) => reportPost(q, id, 'hate', 'Secret words'));
+    assert.deepEqual(await step(ALICE, notices), [['post_hidden', 'hate', 'A run']]);
+
+    const waiting = await step(ADMIN, (q) => q.rows('select * from public.reported_posts()'));
+    const hate = waiting.find((r) => r.reason === 'hate');
+    await step(ADMIN, (q) => decidePost(q, hate.id, true));
+    await step(ADMIN, (q) => decidePost(q, hate.id, true)); // twice is once
+    assert.deepEqual(await step(ALICE, notices), [['post_removed', 'hate', 'A run']], 'replaces "it is hidden"');
+    assert.deepEqual(await step(BOB, notices), [['report_removed', 'spam', 'A run']]);
+    assert.deepEqual(await step(CAROL, notices), [['report_removed', 'hate', 'A run']]);
+    assert.deepEqual(await step(ADMIN, notices), []);
+
+    const raw = JSON.stringify(await step(ALICE, (q) => q.rows('select * from public.my_notices()')));
+    assert.equal(raw.includes(CAROL) || raw.includes('Secret words'), false, 'never who, nor what they wrote');
+    const [mine] = await step(ALICE, (q) => q.rows('select id from public.my_notices()'));
+    await step(BOB, (q) => q.rows('select public.notices_seen(9999)'));
+    assert.equal((await step(ALICE, notices)).length, 1, 'only your own');
+    await step(ALICE, (q) => q.rows('select public.notices_seen($1)', [mine.id]));
+    assert.deepEqual(await step(ALICE, notices), []);
+    const exported = await step(ALICE, async (q) => (await q.one('select public.export_my_data() as d')).d.notices);
+    assert.deepEqual(exported.map((n) => n.kind), ['post_hidden', 'post_removed']);
+    await step(ALICE, (q) => fails(q.rows('select * from public.notices'), /permission denied/));
+    await step(null, (q) => fails(q.rows('select * from public.my_notices()'), /permission denied/));
+  });
+});
+
+test('report decisions: a post that is kept, or already gone', async () => {
+  await withPeople(async ({ step }) => {
+    await befriend(ALICE, BOB);
+    await db.query("update public.friendships set accepted_at = now() - interval '1 day', created_at = now() - interval '1 day'");
+    await newAdmin();
+    const decideFirst = (remove) => step(ADMIN, async (q) => decidePost(q, (await q.rows('select * from public.reported_posts()'))[0].id, remove));
+    const post = (idea) => step(ALICE, (q) => q.one("select public.share_post('pick', $1, $2, 'sport', '') as id", [`idea:${idea}`, idea]));
+    const hidden = await post('hidden');
+    await step(BOB, (q) => reportPost(q, hidden.id, 'violence'));
+    await decideFirst(false);
+    assert.deepEqual(await step(ALICE, notices), [['post_back', 'violence', 'hidden']]);
+    const plain = await post('plain');
+    await step(BOB, (q) => reportPost(q, plain.id));
+    await decideFirst(false);
+    assert.equal((await step(ALICE, notices)).length, 1, 'it was never hidden: the author has nothing to know');
+    const gone = await post('gone');
+    await step(BOB, (q) => reportPost(q, gone.id));
+    await step(ALICE, (q) => q.rows('select public.delete_post($1)', [gone.id]));
+    await decideFirst(true);
+    assert.equal((await step(ALICE, notices)).length, 1);
+    assert.deepEqual((await step(BOB, notices)).map(([kind]) => kind), ['report_kept', 'report_kept', 'report_gone']);
+  });
+});
+
+test('report decisions: admins read the reports about people, with the attached messages only, and can warn', async () => {
+  await withPeople(async ({ step }) => {
+    await befriend(ALICE, BOB);
+    await newAdmin();
+    const { c } = await step(ALICE, (q) => q.one('select public.open_direct($1) as c', [BOB]));
+    const say = (body) => step(ALICE, (q) => q.one('insert into public.messages (conversation_id, body) values ($1, $2) returning id', [c, body]));
+    const bad = await say('Something nasty');
+    await say('Something private');
+    const report = (reason, ids) => step(BOB, (q) => q.rows('insert into public.reports (target, reason, message_ids) values ($1, $2, $3)', [ALICE, reason, ids]));
+    await report('harassment', [bad.id]);
+    await report('spam', []);
+
+    const people = (q) => q.rows('select * from public.reported_people()');
+    const [one, two] = await step(ADMIN, people);
+    assert.deepEqual([one.reason, one.messages, two.messages], ['harassment', ['Something nasty'], []]);
+    assert.equal(JSON.stringify([one, two]).includes(BOB), false);
+    await step(BOB, (q) => fails(people(q), /admins only/));
+    await step(BOB, (q) => fails(q.rows('select public.decide_reported_person($1, true)', [one.id]), /admins only/));
+    await step(null, (q) => fails(people(q), /permission denied/));
+
+    await step(ADMIN, (q) => q.rows('select public.decide_reported_person($1, true)', [one.id]));
+    await step(ADMIN, (q) => q.rows('select public.decide_reported_person($1, true)', [one.id]));
+    await step(ADMIN, (q) => q.rows('select public.decide_reported_person($1, false)', [two.id]));
+    assert.deepEqual(await step(ADMIN, people), []);
+    assert.deepEqual(await step(ALICE, notices), [['warning', 'harassment', '']]);
+    assert.deepEqual(await step(BOB, notices), [['report_warned', 'harassment', ''], ['report_closed', 'spam', '']]);
   });
 });

@@ -146,3 +146,28 @@ pub fn decide_reported_post(state: State<'_, AppState>, report: i64, remove: boo
     let s = live_session(&state)?;
     Client::new().map_err(err)?.decide_reported_post(&s, report, remove).map_err(err)
 }
+
+#[tauri::command(async)]
+pub fn reported_people(state: State<'_, AppState>) -> Res<serde_json::Value> {
+    let s = live_session(&state)?;
+    Client::new().map_err(err)?.reported_people(&s).map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn decide_reported_person(state: State<'_, AppState>, report: i64, warn: bool) -> Res<()> {
+    let s = live_session(&state)?;
+    Client::new().map_err(err)?.decide_reported_person(&s, report, warn).map_err(err)
+}
+
+/// The team's decisions about your posts and reports (signed out: none).
+#[tauri::command(async)]
+pub fn my_notices(state: State<'_, AppState>) -> Res<serde_json::Value> {
+    let Ok(s) = live_session(&state) else { return Ok(serde_json::json!([])) };
+    Client::new().map_err(err)?.my_notices(&s).map_err(err)
+}
+
+#[tauri::command(async)]
+pub fn notices_seen(state: State<'_, AppState>, last: i64) -> Res<()> {
+    let s = live_session(&state)?;
+    Client::new().map_err(err)?.notices_seen(&s, last).map_err(err)
+}

@@ -173,6 +173,11 @@ export const api = {
   reportPost: (id, reason, details) => invoke('report_post', { id, reason, details }),
   reportedPosts: () => invoke('reported_posts'),
   decideReportedPost: (report, remove) => invoke('decide_reported_post', { report, remove }),
+  reportedPeople: () => invoke('reported_people'),
+  decideReportedPerson: (report, warn) => invoke('decide_reported_person', { report, warn }),
+  // What the team decided about your posts and your reports.
+  myNotices: () => invoke('my_notices'),
+  noticesSeen: (last) => invoke('notices_seen', { last }),
   reportUser: (userId, reason, details, messageIds) => invoke('report_user', { userId, reason, details, messageIds }),
   // "Report a problem" (works signed out) and the admins' Tickets tab.
   sendSupportTicket: (ticket) => invoke('send_support_ticket', { ticket }),

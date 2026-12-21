@@ -93,6 +93,16 @@ pub fn invoke(
             client.decide_reported_post(&session, arg(args, "report")?, arg(args, "remove")?)?;
             Value::Null
         }
+        "reported_people" => client.reported_people(&session)?,
+        "decide_reported_person" => {
+            client.decide_reported_person(&session, arg(args, "report")?, arg(args, "warn")?)?;
+            Value::Null
+        }
+        "my_notices" => client.my_notices(&session)?,
+        "notices_seen" => {
+            client.notices_seen(&session, arg(args, "last")?)?;
+            Value::Null
+        }
         "report_user" => {
             client.report(
                 &session,

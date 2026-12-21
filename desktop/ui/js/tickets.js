@@ -22,11 +22,47 @@ let filter = 'open';
 /** The number of open tickets, for the tab's badge (0 when it can't be read). */
 export async function openCount() {
   try {
-    const [tickets, posts] = await Promise.all([api.supportTickets('open'), api.reportedPosts().catch(() => [])]);
-    return tickets.length + posts.length;
+    const [tickets, posts, people] = await Promise.all([api.supportTickets('open'), api.reportedPosts().catch(() => []), api.reportedPeople().catch(() => [])]);
+    return tickets.length + posts.length + people.length;
   } catch {
     return 0;
   }
+}
+
+const decision = (label, icon, done, act, reload) => btn({ label, icon, small: true, onclick: async (e) => {
+  e.currentTarget.disabled = true;
+  try {
+    await act();
+    toast(done, 'ok');
+  } catch (err) {
+    toast(errText(err), 'error');
+  }
+  reload();
+} });
+
+/** The people somebody reported, with the messages they attached. Resolves to how many are waiting. */
+async function reportedPeople(box, reload) {
+  let people;
+  try {
+    people = await api.reportedPeople();
+  } catch (e) {
+    fill(box, h('p', { class: 'hint' }, errText(e)));
+    return 0;
+  }
+  if (!people.length) return 0;
+  const names = Object.fromEntries(REASONS);
+  const decide = (r, warn, label, icon, done) => decision(label, icon, done, () => api.decideReportedPerson(r.id, warn), reload);
+  fill(box, h('h2', {}, 'Reported people'), people.map((r) => h(
+    'article',
+    { class: 'ticket' },
+    h('p', { class: 'ticket-meta' }, h('strong', {}, names[r.reason] ?? r.reason), h('span', { translate: 'no' }, r.name), h('span', { class: 'figures' }, when(r.created_at))),
+    r.messages.map((m) => h('p', { class: 'ticket-message', translate: 'no' }, m)),
+    r.details ? h('p', { class: 'hint', translate: 'no' }, r.details) : null,
+    h('div', { class: 'report-foot' },
+      decide(r, false, 'Nothing against the rules', 'check', 'Report closed'),
+      decide(r, true, 'Send a warning', 'flag', 'The warning is sent')),
+  )));
+  return people.length;
 }
 
 /** The posts of the feed somebody reported. Resolves to how many are waiting. */
@@ -39,16 +75,7 @@ async function reportedPosts(box, reload) {
     return 0;
   }
   if (!posts.length) return 0;
-  const decide = (r, remove, label, icon, done) => btn({ label, icon, small: true, onclick: async (e) => {
-    e.currentTarget.disabled = true;
-    try {
-      await api.decideReportedPost(r.id, remove);
-      toast(done, 'ok');
-    } catch (err) {
-      toast(errText(err), 'error');
-    }
-    reload();
-  } });
+  const decide = (r, remove, label, icon, done) => decision(label, icon, done, () => api.decideReportedPost(r.id, remove), reload);
   const names = Object.fromEntries(REASONS);
   fill(box, h('h2', {}, 'Reported posts'), posts.map((r) => h(
     'article',
@@ -66,6 +93,7 @@ async function reportedPosts(box, reload) {
 
 export async function render(root, ctx) {
   const reported = h('div', { class: 'tickets reported' });
+  const people = h('div', { class: 'tickets reported' });
   const list = h('div', { class: 'tickets', 'aria-live': 'polite' }, h('div', { class: 'ghost', style: 'height:240px' }));
   const tabs = h(
     'div',
@@ -95,10 +123,12 @@ export async function render(root, ctx) {
       btn({ label: 'Refresh', icon: 'refresh-cw', kind: 'quiet', small: true, onclick: () => render(root, ctx) }),
     ),
     reported,
+    people,
     tabs,
     list,
   );
-  const posts = await reportedPosts(reported, () => render(root, ctx));
+  const reload = () => render(root, ctx);
+  const waiting = (await Promise.all([reportedPosts(reported, reload), reportedPeople(people, reload)])).reduce((a, b) => a + b);
 
   let tickets;
   try {
@@ -107,7 +137,7 @@ export async function render(root, ctx) {
     fill(list, emptyState({ icon: 'triangle-alert', title: 'Tickets couldn’t be loaded', text: errText(e) }));
     return;
   }
-  ctx?.setTickets?.(filter === 'open' ? tickets.length + posts : undefined);
+  ctx?.setTickets?.(filter === 'open' ? tickets.length + waiting : undefined);
   if (!tickets.length) {
     fill(list, emptyState({ icon: 'check', title: filter === 'open' ? 'No open tickets' : 'Nothing here', text: 'New reports show up here as soon as they are sent.' }));
     return;

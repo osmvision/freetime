@@ -20,6 +20,7 @@ import * as ticketsView from './tickets.js';
 import * as gamesView from './games.js';
 import { watchGameInvites } from './game-invites.js';
 import { watchReminders } from './evenings.js';
+import { checkNotices } from './notices.js';
 import { checkSurprise } from './surprise.js';
 import { sound } from './play/sound.js';
 
@@ -303,7 +304,7 @@ async function start() {
   refreshAdmin();
   if (inTauri) tellHistoryRepair();
   // A surprise left for this account (shown once, over the app).
-  checkSurprise();
+  checkSurprise().then(checkNotices);
   if (after === 'profile') goto('settings', { focus: 'profile' });
   await listen('unread-updated', (n) => ctx.setUnread(n));
   // The live connection: messages and invites as soon as they're saved.

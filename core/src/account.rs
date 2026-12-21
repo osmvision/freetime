@@ -624,6 +624,27 @@ impl Client {
         Ok(())
     }
 
+    /// Admins only: the reports about people and their messages waiting for a decision.
+    pub fn reported_people(&self, s: &Session) -> Result<Value> {
+        self.call("POST", "/rest/v1/rpc/reported_people", Some(&s.access_token), Some(&json!({})), None)
+    }
+
+    /// Admins only: closes a report about a person, with or without a warning to them.
+    pub fn decide_reported_person(&self, s: &Session, report: i64, warn: bool) -> Result<()> {
+        self.call("POST", "/rest/v1/rpc/decide_reported_person", Some(&s.access_token), Some(&json!({ "p_report": report, "p_warn": warn })), None)?;
+        Ok(())
+    }
+
+    /// What the team decided about your posts and your reports, not read yet.
+    pub fn my_notices(&self, s: &Session) -> Result<Value> {
+        self.call("POST", "/rest/v1/rpc/my_notices", Some(&s.access_token), Some(&json!({})), None)
+    }
+
+    pub fn notices_seen(&self, s: &Session, last: i64) -> Result<()> {
+        self.call("POST", "/rest/v1/rpc/notices_seen", Some(&s.access_token), Some(&json!({ "p_last": last })), None)?;
+        Ok(())
+    }
+
     /// Turns a reaction on or off; returns whether it's on now.
     pub fn toggle_reaction(&self, s: &Session, post: i64, emoji: &str) -> Result<bool> {
         if !matches!(emoji, "fire" | "laugh" | "eyes" | "clap") {
