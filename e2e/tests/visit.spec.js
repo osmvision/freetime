@@ -128,7 +128,7 @@ test('your town is shown only once you say so, follows your changes, and is take
 
   await check.click();
   await expect(check).not.toBeChecked();
-  expect(server.sent.at(-1)).toBeNull();
+  await expect.poll(() => server.sent.at(-1)).toBeNull();
 });
 
 test('a server without the towns: no switch, and the ranking still works', async ({ page }) => {
