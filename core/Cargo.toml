@@ -32,7 +32,7 @@ ureq = { version = "3.6", default-features = false, features = ["json", "native-
 
 [target.'cfg(windows)'.dependencies]
 # Country and currency from the regional settings (GetUserDefaultGeoName, GetLocaleInfoEx).
-windows-sys = { version = "0.59", features = ["Win32_Globalization"] }
+windows-sys = { version = "0.61", features = ["Win32_Globalization"] }
 # Finds Steam's folder (SteamPath), only when the user clicks "Import my games".
 winreg = "0.56"
 # Keeps the sign-in session in Windows Credential Manager, not in a file.
