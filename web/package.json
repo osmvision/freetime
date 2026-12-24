@@ -9,7 +9,7 @@
     "test": "cargo test -p freetime-web --locked"
   },
   "dependencies": {
-    "@supabase/supabase-js": "2.120.0"
+    "@supabase/supabase-js": "2.120.1"
   },
   "devDependencies": {
     "esbuild": "0.28.2"
