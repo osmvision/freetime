@@ -10,7 +10,7 @@
   },
   "devDependencies": {
     "@fontsource/barlow": "^5.3.1",
-    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/barlow-condensed": "^6.0.0",
     "@fontsource/courier-prime": "^5.3.1",
     "@tauri-apps/cli": "^2",
     "lucide-static": "^1.94.0"
